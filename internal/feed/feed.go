@@ -1,4 +1,5 @@
-// Package feed wraps gofeed with conditional-GET caching.
+// Package feed wraps gofeed with conditional-GET caching, and reads a
+// t.me channel link through package telegram.
 package feed
 
 import (
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"github.com/mmcdole/gofeed"
+
+	"github.com/isdg/hr/internal/telegram"
 )
 
 type Result struct {
@@ -22,11 +25,33 @@ type Options struct {
 	UserAgent    string
 	ETag         string
 	LastModified string
+
+	// Client makes the requests; nil means one with a 30s timeout.
+	Client *http.Client
+
+	// Known reports whether the vault already holds an item. A source
+	// that pages back through history, a Telegram channel, stops at the
+	// first page holding a known item; nil reads the whole history.
+	Known func(*gofeed.Item) bool
 }
 
 func Fetch(
 	ctx context.Context, url string, opts Options,
 ) (*Result, error) {
+	client := opts.Client
+	if client == nil {
+		client = &http.Client{Timeout: 30 * time.Second}
+	}
+	if telegram.Matches(url) {
+		f, err := telegram.Fetch(ctx, url, telegram.Options{
+			Client: client, UserAgent: opts.UserAgent, Known: opts.Known,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Feed: f}, nil
+	}
+
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
@@ -41,7 +66,6 @@ func Fetch(
 		req.Header.Set("If-Modified-Since", opts.LastModified)
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

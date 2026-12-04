@@ -4,6 +4,8 @@ package syncer
 import (
 	"context"
 	"fmt"
+	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -30,7 +32,13 @@ type Options struct {
 	Config    *config.Config
 	FeedName  string // empty = all feeds
 	UserAgent string
-	Force     bool // ignore cache; refetch even if not modified
+
+	// Force ignores the cache and refetches even if not modified; a
+	// source that pages back through history reads all of it.
+	Force bool
+
+	// Client makes the requests; nil means package feed's default.
+	Client *http.Client
 
 	// Concurrency bounds how many feeds are fetched in parallel. Zero or
 	// negative means defaultConcurrency; it is also clamped to the feed
@@ -194,11 +202,20 @@ func syncFeed(
 		return fr
 	}
 
+	feedDir, err := loc.Dir(f.Name, f.Group)
+	if err != nil {
+		elog.Write(tag+":locate", err)
+		fr.Err = err
+		return fr
+	}
+	deleted, _ := tombstone.DeletedIDs(feedDir)
+
 	entry := c.Get(f.Name)
-	fopts := feed.Options{UserAgent: opts.UserAgent}
+	fopts := feed.Options{UserAgent: opts.UserAgent, Client: opts.Client}
 	if !opts.Force {
 		fopts.ETag = entry.ETag
 		fopts.LastModified = entry.LastModified
+		fopts.Known = knownIn(feedDir, deleted)
 	}
 	res, err := feed.Fetch(ctx, f.URL, fopts)
 	if err != nil {
@@ -210,14 +227,6 @@ func syncFeed(
 		fr.NotModified = true
 		return fr
 	}
-
-	feedDir, err := loc.Dir(f.Name, f.Group)
-	if err != nil {
-		elog.Write(tag+":locate", err)
-		fr.Err = err
-		return fr
-	}
-	deleted, _ := tombstone.DeletedIDs(feedDir)
 
 	for _, item := range res.Feed.Items {
 		a := itemToArticle(item, f.Name, conv)
@@ -292,6 +301,31 @@ func writeRawHTML(
 	return os.WriteFile(rawPath, []byte(html), 0o644)
 }
 
+// knownIn reports whether feedDir holds an item's article, or a
+// tombstone for it. It lists feedDir once, on first use.
+func knownIn(
+	feedDir string, deleted map[string]bool,
+) func(*gofeed.Item) bool {
+	ids := sync.OnceValue(func() map[string]bool {
+		ids := maps.Clone(deleted)
+		if ids == nil {
+			ids = map[string]bool{}
+		}
+		entries, _ := os.ReadDir(feedDir)
+		for _, e := range entries {
+			if id, ok := article.IDFromName(e.Name()); ok {
+				ids[id] = true
+			}
+		}
+		return ids
+	})
+	return func(item *gofeed.Item) bool {
+		return ids()[itemToArticle(item, "", nil).ID()]
+	}
+}
+
+// itemToArticle builds the article for item; a nil conv leaves the body
+// empty.
 func itemToArticle(
 	item *gofeed.Item, feedName string, conv *md.Converter,
 ) *article.Article {
@@ -299,14 +333,17 @@ func itemToArticle(
 	if title == "" {
 		title = "(untitled)"
 	}
-	return &article.Article{
+	a := &article.Article{
 		Title:     title,
 		URL:       item.Link,
 		Published: derivePublished(item),
 		FeedName:  feedName,
 		GUID:      item.GUID,
-		Body:      extractBody(item, conv),
 	}
+	if conv != nil {
+		a.Body = extractBody(item, conv)
+	}
+	return a
 }
 
 func extractBody(item *gofeed.Item, conv *md.Converter) string {

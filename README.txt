@@ -190,6 +190,31 @@ moves with the folder under hr mv. hr doctor accepts it, and hr feeds --json
 gives its path as "about".
 
 -------------------------------------------------------------------------------
+TELEGRAM CHANNELS
+-------------------------------------------------------------------------------
+
+A public Telegram channel has no feed, but its link works as a url:
+
+    [[feeds]]
+    url   = "https://t.me/s/cryptovalerii"
+    name  = "cryptovalerii"
+    group = "humans"
+
+sync reads the channel's web preview, t.me/s/<channel>, which needs no
+account. It shows 20 posts a page, so sync pages back from the newest
+until it reaches a post already in the vault, or deleted from it: a
+channel that posted 50 times since the last sync loses none of them. The
+first sync reads the whole history; --force reads it all again, skipping
+what is on disk.
+
+A post's title is the first line of its text, its url and guid the
+post's permalink, t.me/<channel>/<n>. Photos link to Telegram's CDN, and
+videos, files and posts the preview cannot show link to the post.
+Service messages (pins, live stream notices) are skipped. A channel that
+is private, missing or has its preview off makes t.me redirect, and sync
+reports that as an error rather than an empty channel.
+
+-------------------------------------------------------------------------------
 HAND-CURATED FEEDS
 -------------------------------------------------------------------------------
 

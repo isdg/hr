@@ -284,7 +284,8 @@ func init() {
 	syncCmd.Flags().StringVar(&syncFeedFilter, "feed", "",
 		"sync only this feed name")
 	syncCmd.Flags().BoolVar(&syncForce, "force", false,
-		"ignore cache and refetch even if not modified")
+		"ignore cache and refetch even if not modified; "+
+			"reread a Telegram channel's whole history")
 	syncCmd.Flags().IntVarP(&syncJobs, "jobs", "j", 0,
 		"number of feeds to fetch in parallel (0 = default)")
 	syncCmd.Flags().BoolVar(&syncCommit, "commit", false,
