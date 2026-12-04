@@ -3,6 +3,7 @@ package article
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -53,5 +54,23 @@ func TestWriteDedupByID(t *testing.T) {
 	hits, _ := filepath.Glob(filepath.Join(dir, "*.md"))
 	if len(hits) != 1 {
 		t.Fatalf("want exactly 1 article file, got %d: %v", len(hits), hits)
+	}
+}
+
+func TestSlugify(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"Ironies of Automation", "ironies-of-automation"},
+		{"Don't panic: a guide", "don-t-panic-a-guide"},
+		{"Время Валеры", "vremia-valery"},
+		{"Gödel’s proof", "godel-s-proof"},
+		{"中文", "zhong-wen"},
+		{"🎙🎙", "untitled"},
+		{"", "untitled"},
+		{strings.Repeat("ab ", 40), strings.TrimRight(
+			strings.Repeat("ab-", 20), "-")},
+	} {
+		if got := slugify(tc.in); got != tc.want {
+			t.Errorf("slugify(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }

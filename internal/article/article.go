@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Kunde21/markdownfmt/v3"
+	"github.com/mozillazg/go-unidecode"
 	"gopkg.in/yaml.v3"
 
 	"github.com/isdg/hr/internal/textfmt"
@@ -89,7 +90,7 @@ var (
 )
 
 func slugify(s string) string {
-	s = strings.ToLower(s)
+	s = strings.ToLower(unidecode.Unidecode(s))
 	s = nonAlphanum.ReplaceAllString(s, "-")
 	s = multiDash.ReplaceAllString(s, "-")
 	s = strings.Trim(s, "-")

@@ -17,7 +17,7 @@
           src = ./.;
           # The hash of go.sum's modules: update it when go.sum changes
           # (nix build prints the new value on a mismatch).
-          vendorHash = "sha256-paKi3reSFqnXp6XZdmskzII8I+SpYWkeR3Kz4IodMrw=";
+          vendorHash = "sha256-VX6zxPAt1MYb1YECZZDtCBdMqDmk35yEX8bODqSWrwo=";
         };
       });
 
