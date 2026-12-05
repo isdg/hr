@@ -20,10 +20,11 @@ import (
 )
 
 // fakeChannel serves a t.me preview of posts 1..n, 20 to a page, and
-// counts the pages it serves.
+// counts the pages it serves. Every adEvery-th post is a labelled ad.
 type fakeChannel struct {
-	n      atomic.Int32
-	served atomic.Int32
+	n       atomic.Int32
+	served  atomic.Int32
+	adEvery int
 }
 
 func (c *fakeChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,12 +40,16 @@ func (c *fakeChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	b.WriteString(`<div class="tgme_channel_info"></div>`)
 	for i := first; i < before; i++ {
+		ad := ""
+		if c.adEvery > 0 && i%c.adEvery == 0 {
+			ad = "<br>Реклама. ООО «Ромашка». erid: 2VtzqwXYZab"
+		}
 		fmt.Fprintf(&b, `<div class="tgme_widget_message_wrap">`+
 			`<div class="tgme_widget_message" data-post="chan/%d">`+
 			`<div class="tgme_widget_message_text js-message_text">`+
-			`Запись %d</div><a class="tgme_widget_message_date">`+
+			`Запись %d%s</div><a class="tgme_widget_message_date">`+
 			`<time datetime="2026-01-01T00:00:00+00:00"></time></a>`+
-			`</div></div>`, i, i)
+			`</div></div>`, i, i, ad)
 	}
 	_, _ = w.Write([]byte(b.String()))
 }

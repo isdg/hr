@@ -118,3 +118,35 @@ func TestLiveLineArchived(t *testing.T) {
 		t.Errorf("liveLine = %q, want it to end with the archived status", got)
 	}
 }
+
+func TestSkippedCounts(t *testing.T) {
+	for _, tt := range []struct {
+		fr   syncer.FeedResult
+		want string
+	}{
+		{syncer.FeedResult{Name: "tg", New: 2, Skipped: []string{"a"}},
+			"tg  +2 new · 1 skipped"},
+		{syncer.FeedResult{Name: "tg", Skipped: []string{"a", "b"}},
+			"tg  · 2 skipped"},
+	} {
+		if got := liveLine(styler{}, 2, 1, 1, 1, tt.fr); !strings.HasSuffix(
+			got, tt.want) {
+			t.Errorf("liveLine = %q, want suffix %q", got, tt.want)
+		}
+	}
+
+	r := &syncer.Result{Feeds: []syncer.FeedResult{
+		{Name: "tg", Total: 7, Skipped: []string{"a", "b"}},
+		{Name: "rss"},
+	}}
+	var buf bytes.Buffer
+	printSyncSummary(&buf, styler{}, r, time.Second)
+	for _, want := range []string{
+		"tg  +0   (7 total, 2 skipped)",
+		"0 new · 2 skipped · 1 feed unchanged · 0 errors",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("summary lacks %q:\n%s", want, buf.String())
+		}
+	}
+}

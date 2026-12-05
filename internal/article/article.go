@@ -115,9 +115,8 @@ func Write(feedDir string, a *Article) (bool, string, error) {
 	// Dedup by the stable id, not the full filename: an article whose
 	// title or date was edited (and file renamed) must not be re-fetched
 	// on the next sync, since the feed still yields its original name.
-	if hits, _ := filepath.Glob(
-		filepath.Join(feedDir, "*-"+a.ID()+".md")); len(hits) > 0 {
-		return false, hits[0], nil
+	if path, ok := Find(feedDir, a.ID()); ok {
+		return false, path, nil
 	}
 	path := filepath.Join(feedDir, a.Filename())
 
@@ -129,6 +128,15 @@ func Write(feedDir string, a *Article) (bool, string, error) {
 		return false, "", err
 	}
 	return true, path, nil
+}
+
+// Find returns the path of the article in feedDir with the given id.
+func Find(feedDir, id string) (string, bool) {
+	hits, _ := filepath.Glob(filepath.Join(feedDir, "*-"+id+".md"))
+	if len(hits) == 0 {
+		return "", false
+	}
+	return hits[0], true
 }
 
 type Frontmatter struct {

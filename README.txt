@@ -250,6 +250,28 @@ is private, missing or has its preview off makes t.me redirect, and sync
 reports that as an error rather than an empty channel.
 
 -------------------------------------------------------------------------------
+SKIPPING ITEMS
+-------------------------------------------------------------------------------
+
+skip, set above the first [[feeds]], lists regular expressions in Go's
+RE2 syntax, which has no lookbehind. sync leaves out an item whose
+title, url or Markdown body matches one: instead of the article it
+writes the tombstone hr delete leaves, naming the pattern as its reason,
+so the item is never fetched again and a channel's paging stops there
+as at any post it knows.
+
+    skip = [
+      # erid: the token Russian law requires on a paid post
+      '(?i)(^|[^\pL\pN_])erid\b\s*[:=]?\s*\w{6,}',
+      '(?i)#реклама',
+    ]
+
+Single quotes keep the backslashes literal. A pattern added later leaves
+what sync already wrote alone. hr doctor reports a pattern that does not
+compile, and sync refuses to run with one. Sync commits the tombstones
+it writes, when it commits.
+
+-------------------------------------------------------------------------------
 HAND-CURATED FEEDS
 -------------------------------------------------------------------------------
 

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -58,7 +59,7 @@ ordering = "asc"
 		t.Fatal(err)
 	}
 	want := Settings{Ordering: "asc", UserAgent: "hrb/0.1"}
-	if cfg.Settings != want {
+	if !reflect.DeepEqual(cfg.Settings, want) {
 		t.Errorf("Settings = %+v, want %+v", cfg.Settings, want)
 	}
 	if len(cfg.Unknown) > 0 {
@@ -131,5 +132,21 @@ kind = "paper"
 	}
 	if len(cfg.Unknown) != 0 || cfg.Feeds[0].Kind != "paper" {
 		t.Errorf("kind = %q, unknown %q", cfg.Feeds[0].Kind, cfg.Unknown)
+	}
+}
+
+// skip patterns are a setting: a vault's list replaces the user's.
+func TestLoadSkip(t *testing.T) {
+	p := writeConfig(t, `name = "blog"
+skip = ['(?i)#реклама', 'erid']
+`)
+	cfg, err := Load(p, Settings{Skip: []string{"from-hrrc"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"(?i)#реклама", "erid"}
+	if !slices.Equal(cfg.Skip, want) || len(cfg.Unknown) > 0 {
+		t.Errorf("Skip = %q, Unknown = %q; want %q", cfg.Skip,
+			cfg.Unknown, want)
 	}
 }

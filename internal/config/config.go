@@ -40,6 +40,10 @@ type Settings struct {
 	// Backfill, when positive, bounds how many posts one sync reads from
 	// a feed that pages back through history, a Telegram channel.
 	Backfill int `toml:"backfill"`
+
+	// Skip holds regular expressions (Go RE2 syntax). Sync tombstones an
+	// item whose title, url or body matches one instead of writing it.
+	Skip []string `toml:"skip"`
 }
 
 // TagManual marks a hand-curated feed: one with nothing to poll, whose

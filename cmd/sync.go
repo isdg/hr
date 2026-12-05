@@ -179,6 +179,11 @@ func liveLine(
 		status = st.green("· manual")
 	case fr.New > 0:
 		status = st.green(fmt.Sprintf("+%d new", fr.New))
+		if n := len(fr.Skipped); n > 0 {
+			status += st.dim(fmt.Sprintf(" · %d skipped", n))
+		}
+	case len(fr.Skipped) > 0:
+		status = st.dim(fmt.Sprintf("· %d skipped", len(fr.Skipped)))
 	default:
 		status = st.dim("· up to date")
 	}
@@ -186,13 +191,13 @@ func liveLine(
 }
 
 // printSyncSummary writes the résumé to w: a one-line header, only the
-// feeds that gained new items (most first), the manual feeds still due
-// an update, any errors, and a footer of aggregate counts.
+// feeds that gained or skipped items (most new first), the manual feeds
+// still due an update, any errors, and a footer of aggregate counts.
 func printSyncSummary(
 	w io.Writer, st styler, r *syncer.Result, elapsed time.Duration,
 ) {
 	var changed, errored, manual []syncer.FeedResult
-	var totNew, unchanged, archived, nameW int
+	var totNew, totSkipped, unchanged, archived, nameW int
 	for _, fr := range r.Feeds {
 		switch {
 		case fr.Err != nil:
@@ -204,9 +209,10 @@ func printSyncSummary(
 			if len(fr.Name) > nameW {
 				nameW = len(fr.Name)
 			}
-		case fr.New > 0:
+		case fr.New > 0 || len(fr.Skipped) > 0:
 			changed = append(changed, fr)
 			totNew += fr.New
+			totSkipped += len(fr.Skipped)
 			if len(fr.Name) > nameW {
 				nameW = len(fr.Name)
 			}
@@ -231,9 +237,12 @@ func printSyncSummary(
 	if len(changed) > 0 {
 		fmt.Fprintln(w)
 		for _, fr := range changed {
+			extra := fmt.Sprintf("(%d total)", fr.Total)
+			if n := len(fr.Skipped); n > 0 {
+				extra = fmt.Sprintf("(%d total, %d skipped)", fr.Total, n)
+			}
 			fmt.Fprintf(w, "  %-*s  %s   %s\n", nameW, fr.Name,
-				st.green(fmt.Sprintf("+%d", fr.New)),
-				st.dim(fmt.Sprintf("(%d total)", fr.Total)))
+				st.green(fmt.Sprintf("+%d", fr.New)), st.dim(extra))
 		}
 	}
 	// Hand-curated feeds are never fetched, so say plainly that they only
@@ -264,8 +273,11 @@ func printSyncSummary(
 	}
 	// "new" counts articles but the rest count feeds, so say so — side by
 	// side they otherwise read as the same unit.
-	line := fmt.Sprintf("  %d new · %s unchanged",
-		totNew, plural(unchanged, "feed"))
+	line := fmt.Sprintf("  %d new", totNew)
+	if totSkipped > 0 {
+		line += fmt.Sprintf(" · %d skipped", totSkipped)
+	}
+	line += fmt.Sprintf(" · %s unchanged", plural(unchanged, "feed"))
 	if len(manual) > 0 {
 		line += fmt.Sprintf(" · %s manual", plural(len(manual), "feed"))
 	}

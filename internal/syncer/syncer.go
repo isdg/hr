@@ -19,6 +19,7 @@ import (
 	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/errlog"
 	"github.com/isdg/hr/internal/feed"
+	"github.com/isdg/hr/internal/skip"
 	"github.com/isdg/hr/internal/tombstone"
 	"github.com/isdg/hr/internal/vault"
 )
@@ -75,6 +76,9 @@ type FeedResult struct {
 	Written []string
 	// Titles holds the title of each article in Written, in order.
 	Titles []string
+	// Skipped lists the tombstones written for items that matched a skip
+	// pattern (config.Settings.Skip) instead of being written.
+	Skipped []string
 
 	// Manual is set for a hand-curated feed (config.TagManual). Nothing
 	// was fetched: the feed has no URL to poll and only changes when its
@@ -92,6 +96,11 @@ type Result struct {
 
 func Run(ctx context.Context, opts Options) (*Result, error) {
 	elog := errlog.New(filepath.Join(opts.Vault.MetaDir(), "err.txt"))
+
+	rules, err := skip.Compile(opts.Config.Skip)
+	if err != nil {
+		return nil, err
+	}
 
 	c, err := cache.Load(opts.Vault.CachePath())
 	if err != nil {
@@ -137,7 +146,8 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 		// as goroutine-safe.
 		conv := md.NewConverter("", true, nil)
 		for i := range jobs {
-			fr := syncFeed(ctx, opts, feeds[i], c, conv, elog, loc)
+			fr := syncFeed(
+				ctx, opts, feeds[i], c, conv, elog, loc, rules)
 			result.Feeds[i] = fr // distinct index per feed: race-free
 			if opts.OnFeedDone != nil {
 				mu.Lock()
@@ -187,6 +197,7 @@ func syncFeed(
 	conv *md.Converter,
 	elog *errlog.Log,
 	loc *vault.FeedLocator,
+	rules *skip.Rules,
 ) FeedResult {
 	fr := FeedResult{Name: f.Name, URL: f.URL}
 	tag := "feed:" + f.Name
@@ -237,6 +248,14 @@ func syncFeed(
 		if deleted[a.ID()] {
 			continue // tombstoned: sync-safe delete
 		}
+		if mp, err := skipItem(feedDir, a, rules); err != nil {
+			elog.Write(tag+":skip", err)
+			fr.Err = err
+			return fr
+		} else if mp != "" {
+			fr.Skipped = append(fr.Skipped, mp)
+			continue
+		}
 		written, path, err := article.Write(feedDir, a)
 		if err != nil {
 			elog.Write(tag+":write", err)
@@ -266,6 +285,27 @@ func syncFeed(
 	})
 	return fr
 }
+
+// skipItem tombstones a, unless it is already on disk, when it matches
+// a skip pattern, and returns the marker's path; "" means keep a. Sync
+// never deletes an article: that is `hr prune`'s job.
+func skipItem(
+	feedDir string, a *article.Article, rules *skip.Rules,
+) (string, error) {
+	pat := rules.Match(a.Title, a.URL, a.Body)
+	if pat == "" {
+		return "", nil
+	}
+	if _, ok := article.Find(feedDir, a.ID()); ok {
+		return "", nil
+	}
+	return tombstone.Mark(feedDir, tombstone.Marker{
+		ID: a.ID(), Feed: a.FeedName, Title: a.Title,
+		Reason: skipReason(pat),
+	})
+}
+
+func skipReason(pattern string) string { return "skip: " + pattern }
 
 // countArticles returns how many articles the feed directory holds. A
 // glob failure yields 0 rather than an error: the count is display-only

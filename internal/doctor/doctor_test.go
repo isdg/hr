@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/isdg/hr/internal/config"
@@ -121,5 +122,19 @@ func TestCheckConfigBackfill(t *testing.T) {
 		if errs != want {
 			t.Errorf("backfill %d: %d errors, want %d", n, errs, want)
 		}
+	}
+}
+
+func TestCheckConfigSkip(t *testing.T) {
+	cfg := &config.Config{Settings: config.Settings{
+		Skip: []string{"(?i)#реклама", "erid(", "ok"},
+	}}
+	var got []string
+	checkConfig(cfg, func(sev Severity, _, format string, args ...any) {
+		got = append(got, string(sev)+" "+fmt.Sprintf(format, args...))
+	})
+	if len(got) != 1 || !strings.HasPrefix(got[0],
+		`error skip pattern "erid(": `) {
+		t.Errorf("got %q, want one error naming the bad pattern", got)
 	}
 }

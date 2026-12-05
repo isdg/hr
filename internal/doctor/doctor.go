@@ -14,6 +14,7 @@ import (
 	"github.com/isdg/hr/internal/article"
 	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/meta"
+	"github.com/isdg/hr/internal/skip"
 	"github.com/isdg/hr/internal/telegram"
 	"github.com/isdg/hr/internal/tombstone"
 	"github.com/isdg/hr/internal/vault"
@@ -130,6 +131,9 @@ func checkConfig(cfg *config.Config, add addFunc) map[string]bool {
 	if cfg.Backfill < 0 {
 		add(Error, "hr.toml", "backfill = %d: want a post count, "+
 			"or 0 for no limit", cfg.Backfill)
+	}
+	if _, err := skip.Compile(cfg.Skip); err != nil {
+		add(Error, "hr.toml", "%v", err)
 	}
 	names := make(map[string]bool, len(cfg.Feeds))
 	for _, f := range cfg.Feeds {

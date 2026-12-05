@@ -523,6 +523,17 @@ func TestCommitMessage(t *testing.T) {
 		{"multi-line title", &Result{Feeds: []FeedResult{
 			{Name: "lwn", New: 1, Titles: []string{"Two\n  lines\t"}},
 		}}, 0, "sync: 1 new: Two lines\n\nlwn  +1"},
+		{"skipped only", &Result{Feeds: []FeedResult{
+			{Name: "tg", Skipped: make([]string, 2)},
+		}}, 1, "sync: skip 2 items\n\ntg  +0  (2 skipped)\n\n" +
+			"update 1 sidecar"},
+		{"articles and skipped", &Result{Feeds: []FeedResult{
+			{Name: "tg", New: 1, Titles: []string{"Post"},
+				Skipped: make([]string, 3)},
+			{Name: "lwn", New: 2, Titles: []string{"Kernel news", "x"}},
+		}}, 0, "sync: 3 new: Kernel news\n\n" +
+			"lwn  +2\n" +
+			"tg   +1  (3 skipped)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
