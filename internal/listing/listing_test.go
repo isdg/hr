@@ -342,3 +342,41 @@ func TestBookmarks(t *testing.T) {
 		t.Errorf("bookmarked unread = %v, want [nested]", got)
 	}
 }
+
+// --kind keeps the feeds of any kind named, by FeedKinds, and
+// intersects with --feed and --group like they do with each other.
+func TestFilterByKind(t *testing.T) {
+	v := testVault(t)
+	kinds := map[string]string{
+		"lobsters": "aggregator", "matklad": "blog", "ewd": "paper",
+		"plato": "book",
+	}
+	cases := []struct {
+		f    Filter
+		want []string
+	}{
+		{Filter{Kinds: []string{"book"}}, []string{"book"}},
+		{Filter{Kinds: []string{"blog", "paper"}}, []string{"nested", "deep"}},
+		{Filter{Kinds: []string{"tg"}}, nil},
+		{Filter{Kinds: []string{"blog", "paper"},
+			Groups: []string{"humans/archive"}}, []string{"deep"}},
+		{Filter{Kinds: []string{"book"}, Feeds: []string{"matklad"}}, nil},
+	}
+	for _, tc := range cases {
+		tc.f.FeedKinds = kinds
+		items, err := List(v, tc.f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, it := range items {
+			got = append(got, it.Title)
+		}
+		slices.Sort(got)
+		want := slices.Sorted(slices.Values(tc.want))
+		if !slices.Equal(got, want) {
+			t.Errorf("kinds %v groups %v feeds %v: got %q, want %q",
+				tc.f.Kinds, tc.f.Groups, tc.f.Feeds, got, want)
+		}
+	}
+}

@@ -22,11 +22,11 @@ except that --since bounds when an article was opened, not published.
 The log is ~/.hr/<vault>/history.jsonl, outside the vault: it belongs
 to this machine and cannot be regenerated.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, _, err := openActiveVault()
+		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
-		f, err := recentOpts.filter()
+		f, err := recentOpts.filter(cfg)
 		if err != nil {
 			return err
 		}

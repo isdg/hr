@@ -17,8 +17,9 @@ COMMANDS
     hr mv <feed>... <group>   move feed folders into a group under feeds/
     hr groups                 folders under feeds/ + feed/article/unread
                               counts
-    hr feeds                  feeds in hr.toml + group, counts and
-                              description (--group, --json)
+    hr feeds                  feeds in hr.toml + group, kind, counts
+                              and description (--group, --kind,
+                              --json)
     hr list                   list articles (pretty, --tsv, --json;
                               --fav, --bookmarked and more filter)
     hr recent                 articles you opened, latest first (takes
@@ -188,6 +189,31 @@ A longer note (who writes it, where to start) goes in README.txt in the
 feed's folder. Being plain text, it is never taken for an article, and it
 moves with the folder under hr mv. hr doctor accepts it, and hr feeds --json
 gives its path as "about".
+
+-------------------------------------------------------------------------------
+FEED KINDS
+-------------------------------------------------------------------------------
+
+kind says what a feed's articles are: blog, tg, paper, book or aggregator.
+It is its own axis, apart from group: a shelf of humans can hold one
+person's blog, another's papers and a third's books.
+
+    [[feeds]]
+    name  = "keynes"
+    tags  = ["manual", "archive"]
+    group = "humans"
+    kind  = "book"
+
+A Telegram channel needs none: its t.me url makes it tg. hr feeds shows
+the kind, and --kind (repeatable, a union like --feed) narrows hr feeds,
+hr list, hr feed, hr recent and hr bookmarks to those kinds, intersecting
+with --feed and --group:
+
+    > hr list --kind paper --unread
+    > hr feeds --kind tg --kind blog --group humans
+
+hr doctor reports an unknown kind as an error, a kind other than tg on a
+t.me url as a warning, and a feed with no kind as info.
 
 -------------------------------------------------------------------------------
 TELEGRAM CHANNELS

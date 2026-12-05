@@ -82,6 +82,11 @@ type Filter struct {
 	Bookmarked bool
 	Corrupted  bool
 	Since      time.Duration
+
+	// Kinds keeps the feeds whose kind in FeedKinds is any of them; empty
+	// means every kind. FeedKinds maps a feed's name to its kind.
+	Kinds     []string
+	FeedKinds map[string]string
 }
 
 func List(v *vault.Vault, f Filter) ([]Item, error) {
@@ -165,6 +170,9 @@ func (f Filter) match(it Item, now time.Time) bool {
 		return false
 	}
 	if !f.matchGroup(it) {
+		return false
+	}
+	if len(f.Kinds) > 0 && !slices.Contains(f.Kinds, f.FeedKinds[it.Feed]) {
 		return false
 	}
 	if f.Unread && it.Read {

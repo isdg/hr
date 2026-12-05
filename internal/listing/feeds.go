@@ -3,6 +3,7 @@ package listing
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/isdg/hr/internal/config"
@@ -14,6 +15,7 @@ import (
 type Feed struct {
 	Name        string `json:"name"`
 	Group       string `json:"group"` // "" is the feeds root
+	Kind        string `json:"kind,omitempty"`
 	Articles    int    `json:"articles"`
 	Unread      int    `json:"unread"`
 	Description string `json:"description,omitempty"`
@@ -23,10 +25,11 @@ type Feed struct {
 }
 
 // Feeds summarizes the declared feeds that fall under groups (see
-// inGroups), sorted by group, then name. A feed with no directory yet
+// inGroups) and are of any of kinds (all when empty), sorted by group,
+// then name. A feed with no directory yet
 // sits in its configured group, with no articles.
 func Feeds(
-	v *vault.Vault, declared []config.Feed, groups []string,
+	v *vault.Vault, declared []config.Feed, groups, kinds []string,
 ) ([]Feed, error) {
 	loc, err := v.Locate()
 	if err != nil {
@@ -56,11 +59,13 @@ func Feeds(
 		fd := Feed{
 			Name:        f.Name,
 			Group:       v.GroupOf(dir),
+			Kind:        f.EffectiveKind(),
 			Articles:    byDir[dir].articles,
 			Unread:      byDir[dir].unread,
 			Description: textfmt.Line(f.Description),
 		}
-		if !inGroups(fd.Group, groups) {
+		if !inGroups(fd.Group, groups) ||
+			len(kinds) > 0 && !slices.Contains(kinds, fd.Kind) {
 			continue
 		}
 		about := filepath.Join(dir, vault.AboutFile)

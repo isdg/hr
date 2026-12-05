@@ -18,11 +18,11 @@ filters match ` + "`hr list`" + `, except that --since bounds that time,
 not publication.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, _, err := openActiveVault()
+		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
-		f, err := bookmarksOpts.filter()
+		f, err := bookmarksOpts.filter(cfg)
 		if err != nil {
 			return err
 		}

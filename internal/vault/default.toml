@@ -20,9 +20,11 @@ user_agent = "hr/0.1"
 # `group` is optional: it puts a feed's directory in a folder under
 # feeds/ (e.g. feeds/sites/go-blog) the first time it syncs. After that
 # the directory's location on disk is what counts — move it with `mv`
-# and hr follows.
+# and hr follows. `kind` says what its articles are: blog, tg, paper,
+# book or aggregator (a t.me url is tg without saying so).
 [[feeds]]
 url  = "https://go.dev/blog/feed.atom"
 name = "go-blog"
 tags = ["go"]
 group = "sites"
+kind = "blog"

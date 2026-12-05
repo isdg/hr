@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/listing"
 )
 
@@ -20,6 +21,7 @@ type listFlags struct {
 	marked    bool
 	feeds     []string
 	groups    []string
+	kinds     []string
 	tag       string
 	since     string
 	corrupted bool
@@ -31,17 +33,18 @@ var (
 	listOpts   listFlags
 	feedGroups []string
 	feedFeeds  []string
+	feedKinds  []string
 )
 
 var listCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List articles, newest first",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, _, err := openActiveVault()
+		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
-		f, err := listOpts.filter()
+		f, err := listOpts.filter(cfg)
 		if err != nil {
 			return err
 		}
@@ -57,14 +60,20 @@ var feedCmd = &cobra.Command{
 	Use:   "feed",
 	Short: "TSV of unread items, newest first (nvim-friendly)",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, _, err := openActiveVault()
+		v, cfg, err := openActiveVault()
+		if err != nil {
+			return err
+		}
+		kinds, byFeed, err := kindFilter(cfg, feedKinds)
 		if err != nil {
 			return err
 		}
 		items, err := listing.List(v, listing.Filter{
-			Unread: true,
-			Groups: feedGroups,
-			Feeds:  feedFeeds,
+			Unread:    true,
+			Groups:    feedGroups,
+			Feeds:     feedFeeds,
+			Kinds:     kinds,
+			FeedKinds: byFeed,
 		})
 		if err != nil {
 			return err
@@ -84,6 +93,7 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	fl.StringSliceVar(&lf.groups, "group", nil,
 		"filter to a folder under feeds/ "+
 			"(repeatable; subtree match; \"/\" = top level only)")
+	fl.StringSliceVar(&lf.kinds, "kind", nil, kindHelp)
 	fl.StringVar(&lf.tag, "tag", "", "filter by tag")
 	fl.StringVar(&lf.since, "since", "", sinceHelp)
 	fl.BoolVar(&lf.corrupted, "corrupted", false,
@@ -93,8 +103,14 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	fl.BoolVar(&lf.json, "json", false, "JSON output")
 }
 
-func (lf *listFlags) filter() (listing.Filter, error) {
+func (lf *listFlags) filter(cfg *config.Config) (listing.Filter, error) {
+	kinds, byFeed, err := kindFilter(cfg, lf.kinds)
+	if err != nil {
+		return listing.Filter{}, err
+	}
 	f := listing.Filter{
+		Kinds:      kinds,
+		FeedKinds:  byFeed,
 		Feeds:      lf.feeds,
 		Groups:     lf.groups,
 		Tag:        lf.tag,
@@ -217,6 +233,7 @@ func init() {
 		"filter to a folder under feeds/ (repeatable; subtree match)")
 	feedCmd.Flags().StringSliceVar(&feedFeeds, "feed", nil,
 		"filter to a feed (repeatable; exact name match)")
+	feedCmd.Flags().StringSliceVar(&feedKinds, "kind", nil, kindHelp)
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(feedCmd)
 }
