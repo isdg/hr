@@ -85,3 +85,51 @@ description = "Ann on compilers"
 		t.Errorf("Description = %q", got)
 	}
 }
+
+func TestEffectiveKind(t *testing.T) {
+	for _, tc := range []struct {
+		f    Feed
+		want string
+	}{
+		{Feed{URL: "https://example.com/feed", Kind: "blog"}, "blog"},
+		{Feed{URL: "https://example.com/feed"}, ""},
+		{Feed{URL: "https://t.me/s/durov"}, KindTG},
+		{Feed{URL: "https://t.me/s/durov", Kind: " TG "}, KindTG},
+		{Feed{URL: "https://t.me/s/durov", Kind: "blog"}, "blog"},
+		{Feed{Tags: []string{TagManual}, Kind: "Paper"}, "paper"},
+	} {
+		if got := tc.f.EffectiveKind(); got != tc.want {
+			t.Errorf("%+v: EffectiveKind() = %q, want %q", tc.f, got, tc.want)
+		}
+	}
+}
+
+func TestIsKind(t *testing.T) {
+	for _, k := range Kinds {
+		if !IsKind(k) {
+			t.Errorf("IsKind(%q) = false", k)
+		}
+	}
+	for _, k := range []string{"", "papers", "Blog", "telegram"} {
+		if IsKind(k) {
+			t.Errorf("IsKind(%q) = true", k)
+		}
+	}
+}
+
+func TestLoadKind(t *testing.T) {
+	p := writeConfig(t, `name = "v"
+
+[[feeds]]
+url  = "https://example.com/feed"
+name = "a"
+kind = "paper"
+`)
+	cfg, err := Load(p, Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Unknown) != 0 || cfg.Feeds[0].Kind != "paper" {
+		t.Errorf("kind = %q, unknown %q", cfg.Feeds[0].Kind, cfg.Unknown)
+	}
+}

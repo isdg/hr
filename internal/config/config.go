@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/isdg/hr/internal/telegram"
 )
 
 type Config struct {
@@ -46,6 +49,17 @@ const TagManual = "manual"
 // update. It only takes effect alongside TagManual.
 const TagArchive = "archive"
 
+// Kinds are what a feed's articles can be, whatever group shelves it:
+// blog posts, Telegram posts, papers, books, or an aggregator's links.
+var Kinds = []string{"blog", KindTG, "paper", "book", "aggregator"}
+
+// KindTG is the kind of a Telegram channel, which needs no declaring:
+// a t.me url implies it.
+const KindTG = "tg"
+
+// IsKind reports whether k is one of Kinds.
+func IsKind(k string) bool { return slices.Contains(Kinds, k) }
+
 type Feed struct {
 	// URL is the feed to poll. Required unless the feed is tagged
 	// TagManual, in which case there is nothing to poll.
@@ -64,6 +78,22 @@ type Feed struct {
 	// as `hr feeds`. A longer note belongs in the feed directory's
 	// README.txt.
 	Description string `toml:"description"`
+
+	// Kind says what the feed's articles are, one of Kinds; read it
+	// through EffectiveKind.
+	Kind string `toml:"kind"`
+}
+
+// EffectiveKind returns the feed's kind, lowercased: the declared one,
+// else KindTG for a Telegram url, else "".
+func (f Feed) EffectiveKind() string {
+	if k := strings.ToLower(strings.TrimSpace(f.Kind)); k != "" {
+		return k
+	}
+	if telegram.Matches(f.URL) {
+		return KindTG
+	}
+	return ""
 }
 
 // HasTag reports whether the feed carries tag, ignoring case and
