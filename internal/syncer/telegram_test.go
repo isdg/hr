@@ -101,7 +101,7 @@ func TestRunTelegram(t *testing.T) {
 	check("first sync reads the whole channel", run(25, false), 25, 25, 2)
 	newest := filepath.Join(v.FeedsDir(), "chan",
 		"2026-01-01-zapis-25-"+idOf("https://t.me/chan/25")+".md")
-	if _, err := tombstone.Delete(v, newest); err != nil {
+	if _, err := tombstone.Delete(v, newest, ""); err != nil {
 		t.Fatalf("delete %s: %v", newest, err)
 	}
 

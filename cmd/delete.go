@@ -55,7 +55,7 @@ the deletion propagates across machines).
 			}
 			fmt.Printf("purged %s (no tombstone)\n", filepath.Base(path))
 		default:
-			mp, err := tombstone.Delete(v, path)
+			mp, err := tombstone.Delete(v, path, "")
 			if err != nil {
 				return err
 			}

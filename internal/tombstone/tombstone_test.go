@@ -3,6 +3,7 @@ package tombstone
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestDeleteRestorePurge(t *testing.T) {
 	feedDir := filepath.Dir(p)
 
 	// Delete: files gone, marker present, id reported as deleted.
-	mp, err := Delete(nil, p)
+	mp, err := Delete(nil, p, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,5 +75,34 @@ func TestDeleteRestorePurge(t *testing.T) {
 	}
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Fatal("purge should remove the .md")
+	}
+}
+
+func TestMarkAndReason(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "feeds", "chan")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mp, err := Mark(dir, Marker{ID: "0123abcd", Feed: "chan",
+		Title: "An ad", Reason: "skip: erid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ := DeletedIDs(dir); !ids["0123abcd"] {
+		t.Errorf("Mark wrote %s, but DeletedIDs = %v", mp, ids)
+	}
+
+	p := writeArticle(t, filepath.Dir(filepath.Dir(dir)),
+		"2026-01-01-x-89abcdef.md")
+	mp, err = Delete(nil, p, "skip: #реклама")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(mp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `reason = "skip: #реклама"`) {
+		t.Errorf("marker lacks the reason:\n%s", data)
 	}
 }

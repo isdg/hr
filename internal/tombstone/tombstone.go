@@ -28,15 +28,32 @@ type Marker struct {
 	Feed      string    `toml:"feed"`
 	Title     string    `toml:"title,omitempty"`
 	DeletedAt time.Time `toml:"deleted_at"`
+
+	// Reason says why, when a rule deleted the article: "skip: <pattern>".
+	Reason string `toml:"reason,omitempty"`
 }
 
 func markerPath(feedDir, id string) string {
 	return filepath.Join(feedDir, id+markerExt)
 }
 
+// Mark writes the tombstone m in feedDir, for an article that was never
+// written, and returns its path. A zero DeletedAt is set to now.
+func Mark(feedDir string, m Marker) (string, error) {
+	if m.DeletedAt.IsZero() {
+		m.DeletedAt = time.Now().UTC()
+	}
+	if err := os.MkdirAll(feedDir, 0o755); err != nil {
+		return "", err
+	}
+	mp := markerPath(feedDir, m.ID)
+	return mp, writeMarker(mp, m)
+}
+
 // Delete removes the article's .md, sidecar, and raw HTML, then writes a
-// tombstone marker so sync skips its id. Returns the marker path.
-func Delete(v *vault.Vault, path string) (string, error) {
+// tombstone marker, noting reason if any, so sync skips its id. Returns
+// the marker path.
+func Delete(v *vault.Vault, path, reason string) (string, error) {
 	id, feedDir, err := locate(path)
 	if err != nil {
 		return "", err
@@ -53,6 +70,7 @@ func Delete(v *vault.Vault, path string) (string, error) {
 	mp := markerPath(feedDir, id)
 	if err := writeMarker(mp, Marker{
 		ID: id, Feed: feed, Title: title, DeletedAt: time.Now().UTC(),
+		Reason: reason,
 	}); err != nil {
 		return "", err
 	}
