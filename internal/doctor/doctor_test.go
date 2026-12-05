@@ -49,8 +49,9 @@ func TestCheckLegacyState(t *testing.T) {
 
 func TestCheckConfigArchiveNeedsManual(t *testing.T) {
 	cfg := &config.Config{Feeds: []config.Feed{
-		{Name: "done", Tags: []string{"manual", "archive"}},
-		{Name: "polled", URL: "https://x/feed", Tags: []string{"archive"}},
+		{Name: "done", Tags: []string{"manual", "archive"}, Kind: "book"},
+		{Name: "polled", URL: "https://x/feed", Tags: []string{"archive"},
+			Kind: "blog"},
 	}}
 	var got []string
 	checkConfig(cfg, func(sev Severity, _, format string, args ...any) {
@@ -82,5 +83,28 @@ func TestCheckFeedDirAboutFile(t *testing.T) {
 	want := []string{"feeds/a/notes.txt: unexpected file in feed directory"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestCheckConfigKinds(t *testing.T) {
+	cfg := &config.Config{Feeds: []config.Feed{
+		{Name: "ok", URL: "https://x/feed", Kind: "Blog"},
+		{Name: "tg", URL: "https://t.me/s/chan"},
+		{Name: "typo", URL: "https://x/feed", Kind: "papers"},
+		{Name: "clash", URL: "https://t.me/s/chan", Kind: "blog"},
+		{Name: "bare", URL: "https://x/feed"},
+	}}
+	var got []string
+	checkConfig(cfg, func(sev Severity, _, format string, args ...any) {
+		got = append(got, string(sev)+" "+fmt.Sprintf(format, args...))
+	})
+	want := []string{
+		`error feed "typo" has unknown kind "papers" ` +
+			"(blog, tg, paper, book, aggregator)",
+		`warn feed "clash" is a Telegram channel but has kind "blog"`,
+		`info feed "bare" has no kind`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/isdg/hr/internal/article"
 	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/meta"
+	"github.com/isdg/hr/internal/telegram"
 	"github.com/isdg/hr/internal/tombstone"
 	"github.com/isdg/hr/internal/vault"
 )
@@ -162,6 +163,16 @@ func checkConfig(cfg *config.Config, add addFunc) map[string]bool {
 		}
 		if _, err := vault.CleanGroup(f.Group); err != nil {
 			add(Error, "hr.toml", "feed %q: %v", f.Name, err)
+		}
+		switch k := f.EffectiveKind(); {
+		case k == "":
+			add(Info, "hr.toml", "feed %q has no kind", f.Name)
+		case !config.IsKind(k):
+			add(Error, "hr.toml", "feed %q has unknown kind %q (%s)",
+				f.Name, f.Kind, strings.Join(config.Kinds, ", "))
+		case k != config.KindTG && telegram.Matches(f.URL):
+			add(Warn, "hr.toml",
+				"feed %q is a Telegram channel but has kind %q", f.Name, k)
 		}
 	}
 	return names
