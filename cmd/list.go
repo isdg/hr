@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -28,6 +29,8 @@ type listFlags struct {
 	corrupted bool
 	tsv       bool
 	json      bool
+	panel     bool
+	feedWidth int
 }
 
 var (
@@ -107,6 +110,12 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	fl.BoolVar(&lf.tsv, "tsv", false,
 		"tab-separated output (machine-friendly)")
 	fl.BoolVar(&lf.json, "json", false, "JSON output")
+	fl.BoolVar(&lf.panel, "panel", false,
+		"JSON of the rows and each one's path, feed, sort time and read "+
+			"state, for a display client such as hr.vim")
+	fl.IntVar(&lf.feedWidth, "feed-width", 0,
+		"feed column width of the rows (default: the longest feed, 4-20)")
+	c.MarkFlagsMutuallyExclusive("json", "tsv", "panel")
 }
 
 // filter builds the listing filter from the flags, scoped to the
@@ -145,13 +154,18 @@ type dateFunc func(listing.Item) string
 
 // print writes items in the chosen format.
 func (lf *listFlags) print(items []listing.Item, date dateFunc) error {
+	if lf.feedWidth < 0 {
+		return fmt.Errorf("invalid --feed-width: %d", lf.feedWidth)
+	}
 	switch {
 	case lf.json:
 		return printJSON(os.Stdout, items)
 	case lf.tsv:
 		return printTSV(items)
+	case lf.panel:
+		return printPanel(os.Stdout, items, date, lf.feedWidth)
 	default:
-		return printPretty(items, date)
+		return printPretty(os.Stdout, items, date, lf.feedWidth)
 	}
 }
 
@@ -202,36 +216,103 @@ func printJSON(w io.Writer, items []listing.Item) error {
 	return enc.Encode(items)
 }
 
-func printPretty(items []listing.Item, date dateFunc) error {
+// printPretty writes one row per item, the feed column feedW wide, or
+// fitted to the items when feedW is 0.
+func printPretty(
+	w io.Writer, items []listing.Item, date dateFunc, feedW int,
+) error {
 	if len(items) == 0 {
-		fmt.Println("(no articles)")
-		return nil
+		_, err := fmt.Fprintln(w, "(no articles)")
+		return err
 	}
-	feedW := 4
-	for _, it := range items {
-		if l := len(it.Feed); l > feedW {
-			feedW = l
-		}
-	}
-	if feedW > 20 {
-		feedW = 20
+	if feedW == 0 {
+		feedW = feedWidth(items)
 	}
 	for _, it := range items {
-		feed := it.Feed
-		if len(feed) > feedW {
-			feed = feed[:feedW]
+		if _, err := fmt.Fprintln(w, row(it, date, feedW)); err != nil {
+			return err
 		}
-		fmt.Printf("[%s%s%s%s] %s  %-*s  %s\n",
-			stateChar(it.Read, "R"),
-			stateChar(it.Favorite, "F"),
-			stateChar(it.Bookmark != nil, "B"),
-			stateChar(it.Corrupt > 0, "C"),
-			date(it),
-			feedW, feed,
-			it.Label(),
-		)
 	}
 	return nil
+}
+
+// feedWidth fits the feed column to the longest feed, in characters,
+// between 4 and 20.
+func feedWidth(items []listing.Item) int {
+	w := 4
+	for _, it := range items {
+		w = max(w, utf8.RuneCountInString(it.Feed))
+	}
+	return min(w, 20)
+}
+
+// row is it as printPretty shows it, its feed cut or padded to feedW
+// characters.
+func row(it listing.Item, date dateFunc, feedW int) string {
+	feed := []rune(it.Feed)
+	if len(feed) > feedW {
+		feed = feed[:feedW]
+	}
+	return fmt.Sprintf("[%s%s%s%s] %s  %-*s  %s",
+		stateChar(it.Read, "R"),
+		stateChar(it.Favorite, "F"),
+		stateChar(it.Bookmark != nil, "B"),
+		stateChar(it.Corrupt > 0, "C"),
+		date(it),
+		feedW, string(feed),
+		it.Label(),
+	)
+}
+
+// panel is a listing as a display client takes it: printPretty's rows,
+// and beside each what acting on it needs. Every list holds one entry
+// per row, in order.
+type panel struct {
+	FeedWidth int      `json:"feed_width"`
+	Rows      []string `json:"rows"`
+	Paths     []string `json:"paths"`
+	Feeds     []string `json:"feeds"`
+	Times     []string `json:"times"`
+	Read      []bool   `json:"read"`
+}
+
+// printPanel writes items as a panel, in columns rather than one object
+// per item: a client takes the rows and paths whole, with no per-item
+// work. Times are what the listing orders each row by.
+func printPanel(
+	w io.Writer, items []listing.Item, date dateFunc, feedW int,
+) error {
+	if feedW == 0 {
+		feedW = feedWidth(items)
+	}
+	p := panel{
+		FeedWidth: feedW,
+		Rows:      make([]string, len(items)),
+		Paths:     make([]string, len(items)),
+		Feeds:     make([]string, len(items)),
+		Times:     make([]string, len(items)),
+		Read:      make([]bool, len(items)),
+	}
+	for i, it := range items {
+		p.Rows[i] = row(it, date, feedW)
+		p.Paths[i] = it.Path
+		p.Feeds[i] = it.Feed
+		p.Times[i] = sortTime(it).Format(time.RFC3339Nano)
+		p.Read[i] = it.Read
+	}
+	return json.NewEncoder(w).Encode(p)
+}
+
+// sortTime is the time a listing orders it by: when it was opened in hr
+// recent, bookmarked in hr bookmarks, else published.
+func sortTime(it listing.Item) time.Time {
+	switch {
+	case it.Opened != nil:
+		return *it.Opened
+	case it.BookmarkedAt != nil:
+		return *it.BookmarkedAt
+	}
+	return it.Published.Time
 }
 
 func stateChar(set bool, ch string) string {

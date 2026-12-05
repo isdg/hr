@@ -22,9 +22,10 @@ COMMANDS
     hr feeds                  feeds in hr.toml + group, kind, counts
                               and description (--group, --kind,
                               --json)
-    hr list [path]...         list articles (pretty, --tsv, --json;
-                              --fav, --bookmarked and more filter);
-                              paths = just those, read without a walk
+    hr list [path]...         list articles (pretty, --tsv, --json,
+                              --panel for hr.vim; --fav, --bookmarked
+                              and more filter); paths = just those,
+                              read without a walk
     hr recent [path]...       articles you opened, latest first (takes
                               hr list's flags; --since = opened within)
     hr opened <path>...       record an open (hr.vim runs it on load)
