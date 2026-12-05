@@ -20,11 +20,13 @@ import (
 )
 
 // fakeChannel serves a t.me preview of posts 1..n, 20 to a page, and
-// counts the pages it serves. Every adEvery-th post is a labelled ad.
+// counts the pages it serves. Every adEvery-th post is a labelled ad,
+// and the page for before=noPrev lacks its link to the older page.
 type fakeChannel struct {
 	n       atomic.Int32
 	served  atomic.Int32
 	adEvery int
+	noPrev  int
 }
 
 func (c *fakeChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +37,7 @@ func (c *fakeChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	first := max(1, before-20)
 	var b strings.Builder
-	if first > 1 {
+	if first > 1 && before != c.noPrev {
 		fmt.Fprintf(&b, `<link rel="prev" href="/s/chan?before=%d">`, first)
 	}
 	b.WriteString(`<div class="tgme_channel_info"></div>`)
@@ -174,5 +176,30 @@ func TestRunTelegramBackfill(t *testing.T) {
 			t.Errorf("n=%d: served %d pages, want %d",
 				step.n, got, step.wantPages)
 		}
+	}
+}
+
+// t.me leaves the link to the older page off some pages; sync pages on
+// from the oldest post shown, and stops at post 1 without asking for
+// more.
+func TestRunTelegramMissingPrev(t *testing.T) {
+	ch := &fakeChannel{noPrev: 31}
+	srv := httptest.NewServer(ch)
+	defer srv.Close()
+	ch.n.Store(50)
+	res, err := Run(context.Background(), Options{
+		Vault: newVault(t),
+		Config: &config.Config{Feeds: []config.Feed{
+			{Name: "chan", URL: "https://t.me/s/chan"},
+		}},
+		Client: &http.Client{Transport: asTelegram{srv}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fr := res.Feeds[0]; fr.Err != nil || fr.New != 50 ||
+		ch.served.Load() != 3 {
+		t.Errorf("new %d err %v pages %d, want 50 posts in 3 pages",
+			fr.New, fr.Err, ch.served.Load())
 	}
 }

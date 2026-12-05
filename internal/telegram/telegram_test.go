@@ -69,8 +69,8 @@ func TestParsePage(t *testing.T) {
 	if p.title != "Test Channel" || p.description != "A channel for tests" {
 		t.Errorf("channel = %q, %q", p.title, p.description)
 	}
-	if p.prev != 10 {
-		t.Errorf("prev = %d, want 10", p.prev)
+	if p.prev != 10 || p.oldest != 10 {
+		t.Errorf("prev = %d, oldest = %d, want 10 and 10", p.prev, p.oldest)
 	}
 
 	type want struct {

@@ -111,15 +111,21 @@ func Fetch(
 			feed.Items = feed.Items[:opts.Max]
 			break
 		}
-		if p.prev == 0 || opts.Known != nil &&
+		// t.me leaves the link off some pages with older posts behind
+		// them, so page on from the oldest one shown until none is left.
+		older := p.prev
+		if older == 0 {
+			older = p.oldest
+		}
+		if older <= 1 || opts.Known != nil &&
 			slices.ContainsFunc(p.posts, opts.Known) {
 			break
 		}
-		if before != 0 && p.prev >= before {
+		if before != 0 && older >= before {
 			return nil, fmt.Errorf("%s: paging stalled at before=%d",
-				next, p.prev)
+				next, older)
 		}
-		before = p.prev
+		before = older
 		next = origin + "/s/" + name + "?before=" + strconv.Itoa(before)
 	}
 	return feed, nil
@@ -164,6 +170,9 @@ type page struct {
 
 	// prev is the before= of the older page, or 0 on the first page.
 	prev int
+	// oldest is the lowest message id shown, service messages included,
+	// or 0 on an empty page.
+	oldest int
 }
 
 var errNoChannel = errors.New("no channel preview on the page")
@@ -184,7 +193,13 @@ func parsePage(r io.Reader, base *url.URL) (*page, error) {
 	}
 	var errs []error
 	wraps.Each(func(i int, w *goquery.Selection) {
-		it, err := parsePost(w.Find(".tgme_widget_message").First(), base)
+		m := w.Find(".tgme_widget_message").First()
+		_, n, _ := strings.Cut(m.AttrOr("data-post", ""), "/")
+		if id, err := strconv.Atoi(n); err == nil && id > 0 &&
+			(p.oldest == 0 || id < p.oldest) {
+			p.oldest = id
+		}
+		it, err := parsePost(m, base)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("post %d: %w", i+1, err))
 		} else if it != nil {
