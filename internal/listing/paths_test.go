@@ -1,7 +1,7 @@
 package listing
 
 import (
-	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -94,12 +94,9 @@ func TestListPathsRejects(t *testing.T) {
 func TestListPathsLeavesIndex(t *testing.T) {
 	v := testVault(t)
 	nested := byTitle(t, v)["nested"]
-	before, err := os.ReadFile(v.IndexPath())
-	if err != nil {
-		t.Fatal(err)
-	}
+	before := indexFiles(t, v)
 	sidecar := nested.Path[:len(nested.Path)-len(".md")] + ".meta.toml"
-	err = os.WriteFile(sidecar, []byte("read = true\n"), 0o644)
+	err := os.WriteFile(sidecar, []byte("read = true\n"), 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +108,7 @@ func TestListPathsLeavesIndex(t *testing.T) {
 	if len(items) != 1 || !items[0].Read {
 		t.Errorf("by path = %+v, want nested read", items)
 	}
-	after, err := os.ReadFile(v.IndexPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(before, after) {
+	if after := indexFiles(t, v); !maps.Equal(before, after) {
 		t.Error("listing by path rewrote the index")
 	}
 }

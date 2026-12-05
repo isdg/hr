@@ -179,7 +179,7 @@ func TestOpenStateUnderHome(t *testing.T) {
 		t.Errorf("State = %q, want %q", v.State, want)
 	}
 	for _, p := range []string{v.HistoryPath(), v.CachePath(),
-		v.IndexPath(), v.RawDir(), v.LogDir()} {
+		v.IndexDir(), v.RawDir(), v.LogDir()} {
 		if !strings.HasPrefix(p, want+string(filepath.Separator)) {
 			t.Errorf("%s is outside the state dir", p)
 		}

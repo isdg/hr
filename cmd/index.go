@@ -11,10 +11,10 @@ import (
 var indexCmd = &cobra.Command{
 	Use:   "index",
 	Short: "Inspect or rebuild the listing cache",
-	Long: `Inspect or manage the listing cache (.hr/index.json).
+	Long: `Inspect or manage the listing cache (~/.hr/<vault>/index/).
 
-The cache mirrors every article's metadata so 'hr list' is fast; it
-refreshes automatically as files change. Use these commands when you
+The cache mirrors every article's metadata, a file per feed folder, so
+'hr list' is fast; it refreshes automatically as files change. Use these commands when you
 want to see its state or force a refresh.
 
 With no subcommand, prints the cache's path, version, and entry count.`,

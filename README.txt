@@ -65,7 +65,8 @@ VAULT LAYOUT
                                                   name in its hr.toml
         cache.json                                ETag / Last-Modified per
                                                   feed
-        index.json                                listing cache
+        index/                                    listing cache, a file
+                                                  per feed folder
         raw/<feed>/<date>-<slug>-<id>.html        original HTML, keyed by
                                                   feed name
         err.txt                                   one line per error during
