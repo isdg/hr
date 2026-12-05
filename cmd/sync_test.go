@@ -150,3 +150,18 @@ func TestSkippedCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintPruned(t *testing.T) {
+	pruned := []syncer.Pruned{
+		{Feed: "datasecrets", Title: "An\n ad", Pattern: "erid"},
+		{Feed: "ldt", Title: "Promo", Pattern: "#реклама"},
+	}
+	var buf bytes.Buffer
+	printPruned(&buf, styler{}, pruned, true)
+	want := "  datasecrets  An ad  (erid)\n" +
+		"  ldt          Promo  (#реклама)\n" +
+		"✓ would prune 2 articles\n"
+	if buf.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", buf.String(), want)
+	}
+}

@@ -14,6 +14,8 @@ COMMANDS
     hr vault                  print the vault hr would use here
     hr doctor                 check the vault for inconsistencies
     hr sync                   fetch feeds, write new articles
+    hr prune                  delete synced articles a skip pattern
+                              matches (--dry-run, --feed)
     hr mv <feed>... <group>   move feed folders into a group under feeds/
     hr groups                 folders under feeds/ + feed/article/unread
                               counts
@@ -267,9 +269,11 @@ as at any post it knows.
     ]
 
 Single quotes keep the backslashes literal. A pattern added later leaves
-what sync already wrote alone. hr doctor reports a pattern that does not
-compile, and sync refuses to run with one. Sync commits the tombstones
-it writes, when it commits.
+what sync already wrote alone; hr prune deletes those articles the same
+way, and --dry-run lists them first. Neither touches a manual feed. hr
+doctor reports a pattern that does not compile, and sync refuses to run
+with one. Sync commits the tombstones it writes, when it commits; prune
+commits nothing.
 
 -------------------------------------------------------------------------------
 HAND-CURATED FEEDS
