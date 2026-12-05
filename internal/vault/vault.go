@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -225,6 +226,41 @@ func (v *Vault) ConfigPath() string {
 
 func (v *Vault) FeedsDir() string {
 	return filepath.Join(v.Root, "feeds")
+}
+
+// ArticlePath returns the article at p spelled as a walk of FeedsDir
+// spells it, whether p is relative or reaches the vault through a
+// symlink. p must name a .md file under feeds/.
+func (v *Vault) ArticlePath(p string) (string, error) {
+	abs, err := filepath.Abs(p)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: %w", p, fs.ErrNotExist)
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", p, err)
+	}
+	feeds, err := filepath.EvalSymlinks(v.FeedsDir())
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(feeds, abs)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("%s: not under %s", p, v.FeedsDir())
+	}
+	if !strings.HasSuffix(rel, ".md") {
+		return "", fmt.Errorf("%s: not a .md article", p)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s: not a file", p)
+	}
+	return filepath.Join(v.FeedsDir(), rel), nil
 }
 
 // Rel renders p relative to the vault root with forward slashes, for

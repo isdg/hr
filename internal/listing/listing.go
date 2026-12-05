@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -83,6 +84,11 @@ type Filter struct {
 	Corrupted  bool
 	Since      time.Duration
 
+	// Paths, when set, scopes the listing to the articles there, read
+	// from disk rather than by walking the vault: a few files cost far
+	// less than every one. The other fields still decide membership.
+	Paths []string
+
 	// Kinds keeps the feeds whose kind in FeedKinds is any of them; empty
 	// means every kind. FeedKinds maps a feed's name to its kind.
 	Kinds     []string
@@ -90,7 +96,7 @@ type Filter struct {
 }
 
 func List(v *vault.Vault, f Filter) ([]Item, error) {
-	all, err := loadMarked(v)
+	all, err := loadMarked(v, f.Paths)
 	if err != nil {
 		return nil, err
 	}
@@ -109,9 +115,42 @@ func List(v *vault.Vault, f Filter) ([]Item, error) {
 	return items, nil
 }
 
-// loadMarked is loadAll with each article's bookmark attached.
-func loadMarked(v *vault.Vault) ([]Item, error) {
-	all, err := loadAll(v)
+// load returns the articles at paths, or the whole vault when there
+// are none.
+func load(v *vault.Vault, paths []string) ([]Item, error) {
+	if len(paths) == 0 {
+		return loadAll(v)
+	}
+	return loadPaths(v, paths)
+}
+
+// loadPaths reads the articles at paths straight from disk, leaving the
+// index alone. Unlike a walk, which skips an unreadable article, it
+// fails on one: it was asked for by name.
+func loadPaths(v *vault.Vault, paths []string) ([]Item, error) {
+	items := make([]Item, 0, len(paths))
+	seen := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		path, err := v.ArticlePath(p)
+		if err != nil {
+			return nil, err
+		}
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		it, err := loadItem(path, v.GroupOf(filepath.Dir(path)))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		items = append(items, it)
+	}
+	return items, nil
+}
+
+// loadMarked is load with each article's bookmark attached.
+func loadMarked(v *vault.Vault, paths []string) ([]Item, error) {
+	all, err := load(v, paths)
 	if err != nil {
 		return nil, err
 	}

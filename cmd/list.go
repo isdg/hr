@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -37,14 +38,19 @@ var (
 )
 
 var listCmd = &cobra.Command{
-	Use:   "list",
+	Use:   "list [path]...",
 	Short: "List articles, newest first",
+	Long: `List articles, newest first.
+
+Given paths, list only the articles there that the flags match, read
+straight from disk: the cheap way to ask for one article's state.`,
+	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
-		f, err := listOpts.filter(cfg)
+		f, err := listOpts.filter(cfg, args)
 		if err != nil {
 			return err
 		}
@@ -103,7 +109,11 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	fl.BoolVar(&lf.json, "json", false, "JSON output")
 }
 
-func (lf *listFlags) filter(cfg *config.Config) (listing.Filter, error) {
+// filter builds the listing filter from the flags, scoped to the
+// articles at paths when there are any.
+func (lf *listFlags) filter(
+	cfg *config.Config, paths []string,
+) (listing.Filter, error) {
 	kinds, byFeed, err := kindFilter(cfg, lf.kinds)
 	if err != nil {
 		return listing.Filter{}, err
@@ -118,6 +128,7 @@ func (lf *listFlags) filter(cfg *config.Config) (listing.Filter, error) {
 		Favorite:   lf.favorite,
 		Bookmarked: lf.marked,
 		Corrupted:  lf.corrupted,
+		Paths:      paths,
 	}
 	if lf.since != "" {
 		d, err := listing.ParseSince(lf.since)
@@ -136,7 +147,7 @@ type dateFunc func(listing.Item) string
 func (lf *listFlags) print(items []listing.Item, date dateFunc) error {
 	switch {
 	case lf.json:
-		return printJSON(items)
+		return printJSON(os.Stdout, items)
 	case lf.tsv:
 		return printTSV(items)
 	default:
@@ -182,8 +193,11 @@ func tabSafe(s string) string {
 	return s
 }
 
-func printJSON(items []listing.Item) error {
-	enc := json.NewEncoder(os.Stdout)
+func printJSON(w io.Writer, items []listing.Item) error {
+	if items == nil {
+		items = []listing.Item{} // [], not null, for no articles
+	}
+	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(items)
 }

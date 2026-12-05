@@ -18,7 +18,7 @@ func Recent(v *vault.Vault, f Filter, hist []history.Entry) ([]Item, error) {
 	if len(latest) == 0 {
 		return nil, nil
 	}
-	all, err := loadMarked(v)
+	all, err := loadMarked(v, f.Paths)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func Bookmarks(
 	for _, e := range newest {
 		set[e.Key()] = e
 	}
-	all, err := loadAll(v)
+	all, err := load(v, f.Paths)
 	if err != nil {
 		return nil, err
 	}

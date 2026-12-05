@@ -1,6 +1,8 @@
 package vault
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -226,6 +228,63 @@ func TestOpenAdoptsLegacyState(t *testing.T) {
 	if _, err := os.Stat(v.LegacyStateDir()); err != nil {
 		t.Errorf("second legacy .hr was moved over existing state: %v",
 			err)
+	}
+}
+
+// However an article is named, ArticlePath spells it as a walk of the
+// vault does, so it compares equal to what a full listing prints.
+func TestArticlePath(t *testing.T) {
+	v := newVault(t)
+	dir := mkfeed(t, v, "humans/matklad")
+	want := filepath.Join(dir, "2020-01-01-x-aaaaaaaa.md")
+
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(v.Root, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	for _, p := range []string{
+		want,
+		realpath(t, want),
+		"2020-01-01-x-aaaaaaaa.md",
+		filepath.Join(link, "feeds", "humans", "matklad",
+			"2020-01-01-x-aaaaaaaa.md"),
+	} {
+		got, err := v.ArticlePath(p)
+		if err != nil || got != want {
+			t.Errorf("ArticlePath(%s) = %q, %v; want %q", p, got, err, want)
+		}
+	}
+}
+
+func TestArticlePathRejects(t *testing.T) {
+	v := newVault(t)
+	dir := mkfeed(t, v, "lobsters")
+	sidecar := filepath.Join(dir, "2020-01-01-x-aaaaaaaa.meta.toml")
+	if err := os.WriteFile(sidecar, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "d.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "x.md")
+	if err := os.WriteFile(outside, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{
+		filepath.Join(dir, "missing.md"),
+		sidecar,
+		filepath.Join(dir, "d.md"),
+		outside,
+		v.FeedsDir(),
+	} {
+		if got, err := v.ArticlePath(p); err == nil {
+			t.Errorf("ArticlePath(%s) = %q, want an error", p, got)
+		}
+	}
+	_, err := v.ArticlePath(filepath.Join(dir, "missing.md"))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing article: %v, want fs.ErrNotExist", err)
 	}
 }
 
