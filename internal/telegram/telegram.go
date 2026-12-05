@@ -63,11 +63,14 @@ type Options struct {
 	// back through the channel until a page holds a known post; nil
 	// fetches every post back to the first.
 	Known func(*gofeed.Item) bool
+
+	// Max, when positive, stops Fetch once it holds that many posts.
+	Max int
 }
 
 // Fetch reads the channel rawURL links to, newest post first: the
-// latest page, then older pages until Options.Known stops it. Service
-// messages (pins, live stream notices) are left out.
+// latest page, then older pages until Options.Known or Options.Max stops
+// it. Service messages (pins, live stream notices) are left out.
 func Fetch(
 	ctx context.Context, rawURL string, opts Options,
 ) (*gofeed.Feed, error) {
@@ -103,6 +106,10 @@ func Fetch(
 		}
 		for _, it := range slices.Backward(p.posts) {
 			feed.Items = append(feed.Items, it)
+		}
+		if opts.Max > 0 && len(feed.Items) >= opts.Max {
+			feed.Items = feed.Items[:opts.Max]
+			break
 		}
 		if p.prev == 0 || opts.Known != nil &&
 			slices.ContainsFunc(p.posts, opts.Known) {

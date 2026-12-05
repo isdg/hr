@@ -36,6 +36,10 @@ type Settings struct {
 	// sidecars changed since the last commit, to the git repository
 	// holding the vault.
 	AutoCommit bool `toml:"autocommit"`
+
+	// Backfill, when positive, bounds how many posts one sync reads from
+	// a feed that pages back through history, a Telegram channel.
+	Backfill int `toml:"backfill"`
 }
 
 // TagManual marks a hand-curated feed: one with nothing to poll, whose

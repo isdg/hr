@@ -33,6 +33,9 @@ type Options struct {
 	// that pages back through history, a Telegram channel, stops at the
 	// first page holding a known item; nil reads the whole history.
 	Known func(*gofeed.Item) bool
+
+	// Max, when positive, bounds how many items a paging source reads.
+	Max int
 }
 
 func Fetch(
@@ -45,6 +48,7 @@ func Fetch(
 	if telegram.Matches(url) {
 		f, err := telegram.Fetch(ctx, url, telegram.Options{
 			Client: client, UserAgent: opts.UserAgent, Known: opts.Known,
+			Max: opts.Max,
 		})
 		if err != nil {
 			return nil, err

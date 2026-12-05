@@ -211,7 +211,11 @@ func syncFeed(
 	deleted, _ := tombstone.DeletedIDs(feedDir)
 
 	entry := c.Get(f.Name)
-	fopts := feed.Options{UserAgent: opts.UserAgent, Client: opts.Client}
+	fopts := feed.Options{
+		UserAgent: opts.UserAgent,
+		Client:    opts.Client,
+		Max:       opts.Config.Backfill,
+	}
 	if !opts.Force {
 		fopts.ETag = entry.ETag
 		fopts.LastModified = entry.LastModified

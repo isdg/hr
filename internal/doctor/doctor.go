@@ -127,6 +127,10 @@ func checkConfig(cfg *config.Config, add addFunc) map[string]bool {
 		}
 		add(Warn, "hr.toml", "unknown key %q is ignored", k)
 	}
+	if cfg.Backfill < 0 {
+		add(Error, "hr.toml", "backfill = %d: want a post count, "+
+			"or 0 for no limit", cfg.Backfill)
+	}
 	names := make(map[string]bool, len(cfg.Feeds))
 	for _, f := range cfg.Feeds {
 		if f.Name == "" {

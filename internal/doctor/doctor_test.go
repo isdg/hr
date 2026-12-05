@@ -108,3 +108,18 @@ func TestCheckConfigKinds(t *testing.T) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestCheckConfigBackfill(t *testing.T) {
+	for n, want := range map[int]int{0: 0, 1000: 0, -1: 1} {
+		cfg := &config.Config{Settings: config.Settings{Backfill: n}}
+		var errs int
+		checkConfig(cfg, func(sev Severity, _, _ string, _ ...any) {
+			if sev == Error {
+				errs++
+			}
+		})
+		if errs != want {
+			t.Errorf("backfill %d: %d errors, want %d", n, errs, want)
+		}
+	}
+}

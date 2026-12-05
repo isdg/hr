@@ -134,3 +134,40 @@ func TestKnownIn(t *testing.T) {
 		t.Error("a missing feed dir knows an item")
 	}
 }
+
+func TestRunTelegramBackfill(t *testing.T) {
+	ch := &fakeChannel{}
+	srv := httptest.NewServer(ch)
+	defer srv.Close()
+	v := newVault(t)
+	cfg := &config.Config{
+		Feeds:    []config.Feed{{Name: "chan", URL: "https://t.me/s/chan"}},
+		Settings: config.Settings{Backfill: 25},
+	}
+	opts := Options{Vault: v, Config: cfg,
+		Client: &http.Client{Transport: asTelegram{srv}}}
+	for _, step := range []struct {
+		n, wantNew, wantTotal int
+		wantPages             int32
+	}{
+		{50, 25, 25, 2}, // the newest 25 of 50
+		{55, 5, 30, 1},  // only what is new
+	} {
+		ch.n.Store(int32(step.n))
+		ch.served.Store(0)
+		res, err := Run(context.Background(), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fr := res.Feeds[0]
+		if fr.Err != nil || fr.New != step.wantNew ||
+			fr.Total != step.wantTotal {
+			t.Errorf("n=%d: new %d total %d err %v, want %d and %d",
+				step.n, fr.New, fr.Total, fr.Err, step.wantNew, step.wantTotal)
+		}
+		if got := ch.served.Load(); got != step.wantPages {
+			t.Errorf("n=%d: served %d pages, want %d",
+				step.n, got, step.wantPages)
+		}
+	}
+}

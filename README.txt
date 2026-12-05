@@ -233,6 +233,15 @@ channel that posted 50 times since the last sync loses none of them. The
 first sync reads the whole history; --force reads it all again, skipping
 what is on disk.
 
+backfill, set above the first [[feeds]], bounds how many posts one sync
+reads from a channel, so a first sync takes only the newest ones:
+
+    backfill = 1000
+
+Later syncs still read only what is new. A channel that posts more than
+backfill times between two syncs leaves a gap; 0, the default, means no
+bound.
+
 A post's title is the first line of its text, its url and guid the
 post's permalink, t.me/<channel>/<n>. Photos link to Telegram's CDN, and
 videos, files and posts the preview cannot show link to the post.

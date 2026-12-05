@@ -253,6 +253,20 @@ func TestFetchStopsAtKnownPost(t *testing.T) {
 	}
 }
 
+func TestFetchStopsAtMax(t *testing.T) {
+	c := &channel{n: 45, perPage: 20}
+	f, err := fetch(t, c, Options{Max: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := guids(f); len(got) != 30 || got[0] != "45" || got[29] != "16" {
+		t.Errorf("guids = %v, want 45 down to 16", got)
+	}
+	if n := c.served.Load(); n != 2 {
+		t.Errorf("served %d pages, want 2", n)
+	}
+}
+
 func TestFetchErrors(t *testing.T) {
 	page := func(body string) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
