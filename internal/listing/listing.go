@@ -139,7 +139,7 @@ func loadPaths(v *vault.Vault, paths []string) ([]Item, error) {
 			continue
 		}
 		seen[path] = true
-		it, err := loadItem(path, v.GroupOf(filepath.Dir(path)))
+		it, err := loadItem(path, v.GroupOf(filepath.Dir(path)), true)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p, err)
 		}
@@ -170,12 +170,17 @@ func loadMarked(v *vault.Vault, paths []string) ([]Item, error) {
 	return all, nil
 }
 
-func loadItem(path, group string) (Item, error) {
+// loadItem reads the article at path and its sidecar, if it has one:
+// sidecar false skips looking, for a caller that knows there is none.
+func loadItem(path, group string, sidecar bool) (Item, error) {
 	fm, err := article.ParseFile(path)
 	if err != nil {
 		return Item{}, err
 	}
-	m := meta.LoadOrDefault(path)
+	m := &meta.Meta{}
+	if sidecar {
+		m = meta.LoadOrDefault(path)
+	}
 	pub := parsePublished(fm.Published)
 	return Item{
 		Path:      path,

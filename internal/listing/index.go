@@ -120,7 +120,8 @@ func scanDir(v *vault.Vault, d feedDir) []Item {
 		mdMod, metaMod := mod[name], mod[meta.Path(name)]
 		e, ok := old.Entries[name]
 		if !ok || e.MDMod != mdMod || e.MetaMod != metaMod {
-			it, err := loadItem(filepath.Join(d.path, name), group)
+			it, err := loadItem(filepath.Join(d.path, name), group,
+				metaMod != 0)
 			if err != nil {
 				dirty = true
 				continue
