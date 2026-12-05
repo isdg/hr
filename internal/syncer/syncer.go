@@ -265,7 +265,7 @@ func syncFeed(
 		if written {
 			fr.New++
 			fr.Written = append(fr.Written, path)
-			fr.Titles = append(fr.Titles, a.Title)
+			fr.Titles = append(fr.Titles, article.CleanTitle(a.Title))
 		} else {
 			fr.Existing++
 		}

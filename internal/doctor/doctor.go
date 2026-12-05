@@ -66,6 +66,7 @@ func Check(v *vault.Vault, cfg *config.Config) (Report, error) {
 	}
 
 	feedNames := checkConfig(cfg, add)
+	synced := cfg.Synced()
 	checkLegacyState(v, add)
 
 	// Feed directories may be grouped under feeds/ at any depth, so ask
@@ -92,7 +93,7 @@ func Check(v *vault.Vault, cfg *config.Config) (Report, error) {
 				add(Warn, rel,
 					"directory not declared in hr.toml (renamed or removed feed?)")
 			}
-			checkFeedDir(p, name, rel, add)
+			checkFeedDir(p, name, rel, synced[name], add)
 		}
 	}
 
@@ -199,7 +200,7 @@ func checkLegacyState(v *vault.Vault, add addFunc) {
 // checkFeedDir inspects one feed directory. relDir is its vault-relative
 // path (e.g. "feeds/humans/matklad"), used for issue paths, while
 // feedName is the identity the frontmatter should agree with.
-func checkFeedDir(dir, feedName, relDir string, add addFunc) {
+func checkFeedDir(dir, feedName, relDir string, synced bool, add addFunc) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		add(Error, relDir, "read dir: %v", err)
@@ -232,7 +233,7 @@ func checkFeedDir(dir, feedName, relDir string, add addFunc) {
 
 		case strings.HasSuffix(name, ".md"):
 			mdBases[strings.TrimSuffix(name, ".md")] = true
-			checkArticle(dir, name, feedName, rel, idOwners, add)
+			checkArticle(dir, name, feedName, rel, synced, idOwners, add)
 
 		case name == vault.AboutFile:
 		default:
@@ -266,7 +267,8 @@ func checkFeedDir(dir, feedName, relDir string, add addFunc) {
 }
 
 func checkArticle(
-	dir, name, feedName, rel string, idOwners map[string][]string, add addFunc,
+	dir, name, feedName, rel string, synced bool,
+	idOwners map[string][]string, add addFunc,
 ) {
 	id, ok := article.IDFromName(name)
 	if !ok {
@@ -275,10 +277,13 @@ func checkArticle(
 	}
 	idOwners[id] = append(idOwners[id], name)
 
-	fm, _, err := article.ReadFile(filepath.Join(dir, name))
+	fm, body, err := article.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		add(Error, rel, "unparsable frontmatter: %v", err)
 		return
+	}
+	if synced && article.HasEmoji(fm, body) {
+		add(Warn, rel, "has emoji: hr fmt strips them")
 	}
 	if fm.Feed != "" && fm.Feed != feedName {
 		add(Warn, rel, "frontmatter feed %q doesn't match directory %q", fm.Feed, feedName)

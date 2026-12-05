@@ -119,6 +119,18 @@ func (f Feed) HasTag(tag string) bool {
 // TagManual tag.
 func (f Feed) IsManual() bool { return f.HasTag(TagManual) }
 
+// Synced returns the names of the feeds sync writes: those declared and
+// not hand-curated.
+func (c *Config) Synced() map[string]bool {
+	names := make(map[string]bool, len(c.Feeds))
+	for _, f := range c.Feeds {
+		if !f.IsManual() {
+			names[f.Name] = true
+		}
+	}
+	return names
+}
+
 // IsArchived reports whether the feed is a complete hand-curated one:
 // tagged both TagManual and TagArchive.
 func (f Feed) IsArchived() bool {

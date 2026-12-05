@@ -74,3 +74,61 @@ func TestSlugify(t *testing.T) {
 		}
 	}
 }
+
+// A synced article loses its emoji when written, but keeps the id its
+// source gives it, and Fmt strips an old file the same way.
+func TestEmoji(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "demo")
+	a := &Article{
+		Title:     "🔥 Новость",
+		Published: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		FeedName:  "demo",
+		Body:      "🔥 Новость\n\nТекст 🚀 и `код 😊`.",
+	}
+	id := a.ID()
+	_, path, err := Write(dir, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := IDFromName(filepath.Base(path)); got != id {
+		t.Errorf("id %s, want the raw title's %s", got, id)
+	}
+	fm, body, err := ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fm.Title != "Новость" || HasEmoji(fm, body) ||
+		!strings.Contains(string(body), "`код 😊`") {
+		t.Errorf("title %q, body:\n%s", fm.Title, body)
+	}
+
+	old := filepath.Join(dir, "2026-01-02-old-89abcdef.md")
+	raw := "---\ntitle: \"🔥 Old\"\n---\n\n# 🔥 Old\n\nText 🚀\n"
+	for _, strip := range []bool{false, true} {
+		if err := os.WriteFile(old, []byte(raw), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		changed, err := Fmt(old, strip)
+		if err != nil || changed != strip {
+			t.Fatalf("Fmt(strip %v) = %v, %v", strip, changed, err)
+		}
+		fm, body, _ := ReadFile(old)
+		if HasEmoji(fm, body) == strip {
+			t.Errorf("strip %v: title %q, body %q", strip, fm.Title, body)
+		}
+	}
+	if fm, body, _ := ReadFile(old); fm.Title != "Old" ||
+		string(body) != "# Old\n\nText\n" {
+		t.Errorf("Fmt wrote title %q, body %q", fm.Title, body)
+	}
+}
+
+func TestCleanTitle(t *testing.T) {
+	for in, want := range map[string]string{
+		"🔥 Hot  news\n": "Hot news", "🔥🔥": "(untitled)", "": "",
+	} {
+		if got := CleanTitle(in); got != want {
+			t.Errorf("CleanTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

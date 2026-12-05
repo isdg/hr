@@ -17,6 +17,7 @@ import (
 	"github.com/mozillazg/go-unidecode"
 	"gopkg.in/yaml.v3"
 
+	"github.com/isdg/hr/internal/emoji"
 	"github.com/isdg/hr/internal/textfmt"
 )
 
@@ -179,23 +180,45 @@ func ReadFile(path string) (*Frontmatter, []byte, error) {
 	return &fm, bytes.TrimLeft(rest, "\n"), nil
 }
 
-// Fmt re-emits an article with sanitized frontmatter; body preserved.
-// Returns (changed, error). No-op when nothing needed cleaning.
-func Fmt(path string) (bool, error) {
+// Fmt re-emits an article with sanitized frontmatter and, if stripEmoji,
+// no emoji in its title or body, as sync writes a synced feed's. The
+// body is otherwise preserved. Returns (changed, error).
+func Fmt(path string, stripEmoji bool) (bool, error) {
 	fm, body, err := ReadFile(path)
 	if err != nil {
 		return false, err
 	}
 	orig := *fm
 	fm.Title = textfmt.Line(fm.Title)
+	stripped := body
+	if stripEmoji {
+		fm.Title = CleanTitle(fm.Title)
+		stripped = emoji.StripMarkdown(body)
+	}
 	fm.URL = textfmt.Line(fm.URL)
 	fm.Feed = textfmt.Line(fm.Feed)
 	fm.GUID = textfmt.Line(fm.GUID)
 	fm.Published = textfmt.Line(fm.Published)
-	if *fm == orig {
+	if *fm == orig && bytes.Equal(stripped, body) {
 		return false, nil
 	}
-	return true, writeArticleFile(path, fm, body)
+	return true, writeArticleFile(path, fm, stripped)
+}
+
+// CleanTitle is title as an article file shows it: one line, without
+// emoji. A title of nothing but emoji becomes "(untitled)".
+func CleanTitle(title string) string {
+	t := textfmt.Line(emoji.Strip(title))
+	if t == "" && strings.TrimSpace(title) != "" {
+		return "(untitled)"
+	}
+	return t
+}
+
+// HasEmoji reports whether Fmt would strip emoji from the article.
+func HasEmoji(fm *Frontmatter, body []byte) bool {
+	return emoji.Strip(fm.Title) != fm.Title ||
+		!bytes.Equal(emoji.StripMarkdown(body), body)
 }
 
 // Rewrite saves the article at path with the given frontmatter and body
@@ -224,7 +247,7 @@ func writeArticleFile(
 
 func render(a *Article) ([]byte, error) {
 	fm := Frontmatter{
-		Title:     textfmt.Line(a.Title),
+		Title:     CleanTitle(a.Title),
 		URL:       textfmt.Line(a.URL),
 		Published: a.Published.Format(time.RFC3339),
 		Feed:      textfmt.Line(a.FeedName),
@@ -235,7 +258,7 @@ func render(a *Article) ([]byte, error) {
 		return nil, fmt.Errorf("marshal Frontmatter: %w", err)
 	}
 
-	body := cleanBody(a.Body, a.Title)
+	body := cleanBody(string(emoji.StripMarkdown([]byte(a.Body))), fm.Title)
 	if out, err := markdownfmt.Process("", []byte(body)); err == nil {
 		body = strings.TrimRight(string(out), "\n")
 	}

@@ -14,17 +14,21 @@ import (
 
 var fmtCmd = &cobra.Command{
 	Use:   "fmt",
-	Short: "Re-sanitize all article frontmatter & sidecar aliases",
+	Short: "Re-sanitize all articles & sidecar aliases",
 	Long: "Walks the vault, rewrites any article frontmatter or " +
 		"sidecar whose string fields contain whitespace issues " +
 		"(embedded newlines, tabs, control chars, leading or " +
-		"trailing whitespace), and removes sidecars that hold only " +
-		"defaults. Body content is preserved as-is.",
+		"trailing whitespace), strips emoji from the titles and " +
+		"bodies (outside code) of synced feeds' articles, as sync " +
+		"writes them, and removes sidecars that hold only defaults. " +
+		"Manual feeds keep their emoji; body text is otherwise " +
+		"preserved as-is.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, _, err := openActiveVault()
+		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
+		synced := cfg.Synced()
 		var scanned, articleChanged, sidecarChanged int
 		err = filepath.WalkDir(v.FeedsDir(), func(
 			p string, d fs.DirEntry, walkErr error,
@@ -47,7 +51,8 @@ var fmtCmd = &cobra.Command{
 				}
 			case strings.HasSuffix(p, ".md"):
 				scanned++
-				changed, err := article.Fmt(p)
+				feed := filepath.Base(filepath.Dir(p))
+				changed, err := article.Fmt(p, synced[feed])
 				if err != nil {
 					fmt.Printf("error %s: %v\n", p, err)
 					return nil

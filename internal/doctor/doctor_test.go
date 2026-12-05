@@ -76,7 +76,7 @@ func TestCheckFeedDirAboutFile(t *testing.T) {
 		}
 	}
 	var got []string
-	checkFeedDir(dir, "a", "feeds/a", func(
+	checkFeedDir(dir, "a", "feeds/a", true, func(
 		sev Severity, path, format string, args ...any,
 	) {
 		got = append(got, path+": "+fmt.Sprintf(format, args...))
@@ -136,5 +136,33 @@ func TestCheckConfigSkip(t *testing.T) {
 	if len(got) != 1 || !strings.HasPrefix(got[0],
 		`error skip pattern "erid(": `) {
 		t.Errorf("got %q, want one error naming the bad pattern", got)
+	}
+}
+
+// Emoji are a synced feed's fault; a manual feed's symbols are its own.
+func TestCheckFeedDirEmoji(t *testing.T) {
+	dir := t.TempDir()
+	name := "2026-01-01-x-0123abcd.md"
+	body := "---\ntitle: \"🔥 Hot\"\nfeed: a\n---\n\n# Hot\n\nText.\n"
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body),
+		0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, synced := range []bool{true, false} {
+		var got []string
+		checkFeedDir(dir, "a", "feeds/a", synced, func(
+			_ Severity, path, format string, args ...any,
+		) {
+			got = append(got, path+": "+fmt.Sprintf(format, args...))
+		})
+		var want []string
+		if synced {
+			want = []string{
+				"feeds/a/" + name + ": has emoji: hr fmt strips them",
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("synced %v: got %q, want %q", synced, got, want)
+		}
 	}
 }

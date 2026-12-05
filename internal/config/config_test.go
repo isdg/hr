@@ -150,3 +150,13 @@ skip = ['(?i)#реклама', 'erid']
 			cfg.Unknown, want)
 	}
 }
+
+func TestSynced(t *testing.T) {
+	cfg := &Config{Feeds: []Feed{
+		{Name: "blog", URL: "https://x/feed"},
+		{Name: "book", Tags: []string{TagManual}},
+	}}
+	if got := cfg.Synced(); !got["blog"] || got["book"] || len(got) != 1 {
+		t.Errorf("Synced() = %v, want only blog", got)
+	}
+}

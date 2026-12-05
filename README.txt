@@ -276,6 +276,24 @@ with one. Sync commits the tombstones it writes, when it commits; prune
 commits nothing.
 
 -------------------------------------------------------------------------------
+EMOJI
+-------------------------------------------------------------------------------
+
+Sync writes no emoji. A title or body loses each character Unicode shows
+as an emoji by default, or that U+FE0F asks to be one, with the
+sequences built on it: flags, skin tones, ZWJ families. Text-style
+symbols such as ©, ™ and ↔ stay, a keycap keeps its digit, and check
+marks and crosses become ✓ and ✗, since they often carry data in a
+table. Code and raw HTML keep their emoji; an image whose alt text is
+only emoji goes, and a link whose text is only emoji becomes an
+autolink. An article's id comes from the item as served, so nothing is
+fetched again.
+
+Manual feeds keep their emoji, which there are the source's own symbols
+(Newton's tables use ♈ to ♓ for the signs). hr doctor warns about emoji
+in a synced feed's article, and hr fmt strips them.
+
+-------------------------------------------------------------------------------
 HAND-CURATED FEEDS
 -------------------------------------------------------------------------------
 
