@@ -12,7 +12,7 @@ import (
 var recentOpts listFlags
 
 var recentCmd = &cobra.Command{
-	Use:   "recent [path]...",
+	Use:   "recent [-- path...]",
 	Short: "List articles you opened, most recent first",
 	Long: `List the articles you opened, most recently opened first.
 
@@ -28,7 +28,7 @@ to this machine and cannot be regenerated.`,
 		if err != nil {
 			return err
 		}
-		f, err := recentOpts.filter(cfg, args)
+		f, err := recentOpts.filter(cmd, cfg, args)
 		if err != nil {
 			return err
 		}

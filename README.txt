@@ -22,11 +22,11 @@ COMMANDS
     hr feeds                  feeds in hr.toml + group, kind, counts
                               and description (--group, --kind,
                               --json)
-    hr list [path]...         list articles (pretty, --tsv, --json,
+    hr list [-- path...]      list articles (pretty, --tsv, --json,
                               --panel for hr.vim; --fav, --bookmarked
                               and more filter); paths = just those,
                               read without a walk
-    hr recent [path]...       articles you opened, latest first (takes
+    hr recent [-- path...]    articles you opened, latest first (takes
                               hr list's flags; --since = opened within)
     hr opened <path>...       record an open (hr.vim runs it on load)
     hr read <path>...         mark as read (sidecar mutation)
@@ -38,7 +38,7 @@ COMMANDS
                               line, 0-based byte column; --clear drops it
     hr bookmark --last        newest bookmark as PATH<TAB>LINE:COL: where
                               to resume reading
-    hr bookmarks [path]...    bookmarked articles, newest bookmark first
+    hr bookmarks [-- path...] bookmarked articles, newest bookmark first
                               (takes hr list's flags; --since = bookmarked
                               within)
 

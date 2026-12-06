@@ -10,7 +10,7 @@ import (
 var bookmarksOpts listFlags
 
 var bookmarksCmd = &cobra.Command{
-	Use:   "bookmarks [path]...",
+	Use:   "bookmarks [-- path...]",
 	Short: "List bookmarked articles, most recently bookmarked first",
 	Long: `List the articles with a reading place (see hr bookmark), most
 recently bookmarked first, dated by when the bookmark was set. The
@@ -22,7 +22,7 @@ not publication. Paths scope it to those articles, as in ` + "`hr list`" + `.`,
 		if err != nil {
 			return err
 		}
-		f, err := bookmarksOpts.filter(cfg, args)
+		f, err := bookmarksOpts.filter(cmd, cfg, args)
 		if err != nil {
 			return err
 		}

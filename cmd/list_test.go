@@ -2,12 +2,17 @@ package cmd
 
 import (
 	"encoding/json"
+	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/isdg/hr/internal/bookmark"
+	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/listing"
 )
 
@@ -164,5 +169,43 @@ func TestPrintPanelEmpty(t *testing.T) {
 		`"read":[]}` + "\n"
 	if got := out.String(); got != want {
 		t.Errorf("empty panel = %q, want %q", got, want)
+	}
+}
+
+// filterOf parses args as a listing command does and builds its filter.
+func filterOf(t *testing.T, args ...string) (listing.Filter, error) {
+	t.Helper()
+	var lf listFlags
+	var f listing.Filter
+	var ferr error
+	c := &cobra.Command{Use: "list", Args: cobra.ArbitraryArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			f, ferr = lf.filter(c, &config.Config{}, args)
+			return nil
+		}}
+	lf.register(c, "")
+	c.SetArgs(args)
+	c.SetOut(io.Discard)
+	if err := c.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	return f, ferr
+}
+
+// Article paths come after --, as git log takes them.
+func TestFilterPathsAfterDash(t *testing.T) {
+	f, err := filterOf(t, "--unread", "--", "a.md", "b.md")
+	if err != nil || !f.Unread || !slices.Equal(f.Paths, []string{"a.md",
+		"b.md"}) {
+		t.Errorf("filter = %+v, %v; want unread a.md b.md", f, err)
+	}
+	f, err = filterOf(t, "--unread")
+	if err != nil || f.Paths != nil {
+		t.Errorf("no paths: %+v, %v", f, err)
+	}
+	if _, err := filterOf(t, "a.md"); err == nil ||
+		!strings.Contains(err.Error(), "after --") {
+		t.Errorf("a path before --: %v, want one saying it goes after --",
+			err)
 	}
 }

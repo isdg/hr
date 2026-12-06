@@ -41,19 +41,20 @@ var (
 )
 
 var listCmd = &cobra.Command{
-	Use:   "list [path]...",
+	Use:   "list [-- path...]",
 	Short: "List articles, newest first",
 	Long: `List articles, newest first.
 
-Given paths, list only the articles there that the flags match, read
-straight from disk: the cheap way to ask for one article's state.`,
+Given paths after --, as git log takes them, list only the articles there
+that the flags match, read straight from disk: the cheap way to ask for
+one article's state.`,
 	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()
 		if err != nil {
 			return err
 		}
-		f, err := listOpts.filter(cfg, args)
+		f, err := listOpts.filter(cmd, cfg, args)
 		if err != nil {
 			return err
 		}
@@ -118,11 +119,19 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	c.MarkFlagsMutuallyExclusive("json", "tsv", "panel")
 }
 
-// filter builds the listing filter from the flags, scoped to the
-// articles at paths when there are any.
+// filter builds the listing filter from the flags and c's arguments,
+// scoped to the articles at the paths after -- when there are any.
 func (lf *listFlags) filter(
-	cfg *config.Config, paths []string,
+	c *cobra.Command, cfg *config.Config, args []string,
 ) (listing.Filter, error) {
+	var paths []string
+	if at := c.ArgsLenAtDash(); at >= 0 {
+		args, paths = args[:at], args[at:]
+	}
+	if len(args) > 0 {
+		return listing.Filter{}, fmt.Errorf(
+			"unexpected argument %q: article paths go after --", args[0])
+	}
 	kinds, byFeed, err := kindFilter(cfg, lf.kinds)
 	if err != nil {
 		return listing.Filter{}, err
