@@ -26,8 +26,8 @@ COMMANDS
                               list articles (pretty, --tsv, --json,
                               --panel for hr.vim; --fav, --bookmarked
                               and more filter), published on a date
-                              (see DATES); paths = just those, read
-                              without a walk
+                              (see DATES); -n N keeps the first N;
+                              paths = just those, read without a walk
     hr recent [DD MM YY]... [-- path...]
                               articles you opened, latest first (takes
                               hr list's date and flags; they bound when
@@ -194,6 +194,7 @@ exactly as plc stat reads one:
     > hr list 3m.. / 2w.. / 30d..   # the last 3 months / 2 weeks / 30 days
     > hr list .. - 03            # January 1 through March 31
     > hr recent 2w..             # what you opened in the last two weeks
+    > hr list - - 25 -n 20       # the 20 newest of 2025
 
 A range end is a date, its first day on the left and its last on the
 right, or an amount back from today; one left off is January 1 of the

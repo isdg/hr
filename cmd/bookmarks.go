@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"os"
+
 	"github.com/spf13/cobra"
 
 	"github.com/isdg/hr/internal/bookmark"
@@ -35,7 +37,7 @@ bound that time, not publication.`,
 		if err != nil {
 			return err
 		}
-		return bookmarksOpts.print(items, bookmarkedTime)
+		return bookmarksOpts.print(os.Stdout, items, bookmarkedTime)
 	},
 }
 

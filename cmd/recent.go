@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -41,7 +42,7 @@ to this machine and cannot be regenerated.`,
 		if err != nil {
 			return err
 		}
-		return recentOpts.print(items, openedTime)
+		return recentOpts.print(os.Stdout, items, openedTime)
 	},
 }
 

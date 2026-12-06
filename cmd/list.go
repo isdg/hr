@@ -33,6 +33,7 @@ type listFlags struct {
 	json      bool
 	panel     bool
 	feedWidth int
+	limit     int
 }
 
 var (
@@ -72,7 +73,7 @@ one article's state.`,
 		if err != nil {
 			return err
 		}
-		return listOpts.print(items, publishedDate)
+		return listOpts.print(os.Stdout, items, publishedDate)
 	},
 }
 
@@ -98,7 +99,7 @@ var feedCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return printTSV(items)
+		return printTSV(os.Stdout, items)
 	},
 }
 
@@ -126,6 +127,8 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 			"state, for a display client such as hr.vim")
 	fl.IntVar(&lf.feedWidth, "feed-width", 0,
 		"feed column width of the rows (default: the longest feed, 4-20)")
+	fl.IntVarP(&lf.limit, "limit", "n", 0,
+		"only the first N items, in the listing's order (0 = all)")
 	c.MarkFlagsMutuallyExclusive("json", "tsv", "panel")
 }
 
@@ -182,20 +185,28 @@ func (lf *listFlags) filter(
 // dateFunc picks the time the human-readable listing shows per item.
 type dateFunc func(listing.Item) string
 
-// print writes items in the chosen format.
-func (lf *listFlags) print(items []listing.Item, date dateFunc) error {
+// print writes the first --limit items to w in the chosen format.
+func (lf *listFlags) print(
+	w io.Writer, items []listing.Item, date dateFunc,
+) error {
 	if lf.feedWidth < 0 {
 		return fmt.Errorf("invalid --feed-width: %d", lf.feedWidth)
 	}
+	if lf.limit < 0 {
+		return fmt.Errorf("invalid --limit: %d", lf.limit)
+	}
+	if lf.limit > 0 && len(items) > lf.limit {
+		items = items[:lf.limit]
+	}
 	switch {
 	case lf.json:
-		return printJSON(os.Stdout, items)
+		return printJSON(w, items)
 	case lf.tsv:
-		return printTSV(items)
+		return printTSV(w, items)
 	case lf.panel:
-		return printPanel(os.Stdout, items, date, lf.feedWidth)
+		return printPanel(w, items, date, lf.feedWidth)
 	default:
-		return printPretty(os.Stdout, items, date, lf.feedWidth)
+		return printPretty(w, items, date, lf.feedWidth)
 	}
 }
 
@@ -203,11 +214,11 @@ func publishedDate(it listing.Item) string {
 	return it.Published.Format("2006-01-02")
 }
 
-func printTSV(items []listing.Item) error {
+func printTSV(w io.Writer, items []listing.Item) error {
 	for _, it := range items {
 		// Group and Opened are appended, not inserted: existing
 		// consumers index fields 1-6 and must keep working.
-		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\t%s",
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s",
 			it.Path,
 			it.Feed,
 			it.Published.Format("2006-01-02"),
@@ -217,9 +228,11 @@ func printTSV(items []listing.Item) error {
 			it.Group,
 		)
 		if it.Opened != nil {
-			fmt.Printf("\t%s", it.Opened.Format(time.RFC3339))
+			fmt.Fprintf(w, "\t%s", it.Opened.Format(time.RFC3339))
 		}
-		fmt.Println()
+		if _, err := fmt.Fprintln(w); err != nil {
+			return err
+		}
 	}
 	return nil
 }

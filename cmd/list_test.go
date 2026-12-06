@@ -230,3 +230,43 @@ func TestFilterDates(t *testing.T) {
 		t.Errorf("a bad date: %v, want plc's reason", err)
 	}
 }
+
+// -n keeps the first N items in the listing's order; 0 keeps them all.
+func TestLimit(t *testing.T) {
+	items := rowItems()
+	for _, tc := range []struct {
+		limit int
+		want  []string
+	}{
+		{0, []string{"Alpha", "Beta, renamed", "Gamma"}},
+		{2, []string{"Alpha", "Beta, renamed"}},
+		{5, []string{"Alpha", "Beta, renamed", "Gamma"}},
+	} {
+		lf := listFlags{limit: tc.limit, tsv: true}
+		var out strings.Builder
+		if err := lf.print(&out, items, publishedDate); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, line := range strings.Split(strings.TrimSpace(out.String()),
+			"\n") {
+			got = append(got, strings.Split(line, "\t")[5])
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("-n %d = %v, want %v", tc.limit, got, tc.want)
+		}
+	}
+	lf := listFlags{limit: -1}
+	if err := lf.print(io.Discard, items, publishedDate); err == nil {
+		t.Error("-n -1 listed, want an error")
+	}
+	lf = listFlags{limit: 1, panel: true}
+	var out strings.Builder
+	if err := lf.print(&out, items, publishedDate); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"feed_width":7`) {
+		t.Errorf("the panel's feed column fits all items, not the first: %s",
+			out.String())
+	}
+}
