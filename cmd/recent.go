@@ -12,14 +12,14 @@ import (
 var recentOpts listFlags
 
 var recentCmd = &cobra.Command{
-	Use:   "recent [-- path...]",
+	Use:   "recent [DD MM YY]... [-- path...]",
 	Short: "List articles you opened, most recent first",
 	Long: `List the articles you opened, most recently opened first.
 
 Opens are recorded by ` + "`hr opened`" + `, which hr.vim runs whenever a
-vault article is loaded into a buffer. The filters match ` + "`hr list`" + `,
-except that --since bounds when an article was opened, not published.
-Paths scope it to those articles, as in ` + "`hr list`" + `.
+vault article is loaded into a buffer. The date, filters and paths match
+` + "`hr list`" + `, except that the date and --since bound when an article was
+opened, not published.
 The log is ~/.hr/<vault>/history.jsonl, outside the vault: it belongs
 to this machine and cannot be regenerated.`,
 	Args: cobra.ArbitraryArgs,

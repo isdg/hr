@@ -10,12 +10,12 @@ import (
 var bookmarksOpts listFlags
 
 var bookmarksCmd = &cobra.Command{
-	Use:   "bookmarks [-- path...]",
+	Use:   "bookmarks [DD MM YY]... [-- path...]",
 	Short: "List bookmarked articles, most recently bookmarked first",
 	Long: `List the articles with a reading place (see hr bookmark), most
-recently bookmarked first, dated by when the bookmark was set. The
-filters match ` + "`hr list`" + `, except that --since bounds that time,
-not publication. Paths scope it to those articles, as in ` + "`hr list`" + `.`,
+recently bookmarked first, dated by when the bookmark was set. The date,
+filters and paths match ` + "`hr list`" + `, except that the date and --since
+bound that time, not publication.`,
 	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()

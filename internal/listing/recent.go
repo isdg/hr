@@ -11,7 +11,8 @@ import (
 )
 
 // Recent lists the opened articles matching f, most recently opened
-// first. Here f.Since bounds the open time, not the publication date.
+// first. Here f.Since and f.Dates bound the open time, not the
+// publication date.
 // Open times are local, so consumers can show them without converting.
 func Recent(v *vault.Vault, f Filter, hist []history.Entry) ([]Item, error) {
 	latest := history.Latest(hist)
@@ -24,18 +25,19 @@ func Recent(v *vault.Vault, f Filter, hist []history.Entry) ([]Item, error) {
 	}
 
 	now := time.Now()
-	since := f.Since
-	f.Since = 0
+	since, dates := f.Since, f.Dates
+	f.Since, f.Dates = 0, nil
 	var items []Item
 	for _, it := range all {
 		at, ok := latest[history.KeyFor(it.Feed, it.Path)]
 		if !ok || !f.match(it, now) {
 			continue
 		}
-		if since > 0 && at.Before(now.Add(-since)) {
+		local := at.Local()
+		if since > 0 && at.Before(now.Add(-since)) ||
+			dates != nil && !dates.Contains(local) {
 			continue
 		}
-		local := at.Local()
 		it.Opened = &local
 		items = append(items, it)
 	}
@@ -50,8 +52,8 @@ func Recent(v *vault.Vault, f Filter, hist []history.Entry) ([]Item, error) {
 }
 
 // Bookmarks lists the articles with a reading place matching f, most
-// recently bookmarked first; like Recent, f.Since bounds that time rather
-// than publication, and the times are local.
+// recently bookmarked first; like Recent, f.Since and f.Dates bound that
+// time rather than publication, and the times are local.
 func Bookmarks(
 	v *vault.Vault, f Filter, entries []bookmark.Entry,
 ) ([]Item, error) {
@@ -69,8 +71,8 @@ func Bookmarks(
 	}
 
 	now := time.Now()
-	since := f.Since
-	f.Since = 0
+	since, dates := f.Since, f.Dates
+	f.Since, f.Dates = 0, nil
 	var items []Item
 	for _, it := range all {
 		e, ok := set[history.KeyFor(it.Feed, it.Path)]
@@ -79,11 +81,12 @@ func Bookmarks(
 		}
 		pos := e.Position
 		it.Bookmark = &pos
+		local := e.At.Local()
 		if !f.match(it, now) ||
-			(since > 0 && e.At.Before(now.Add(-since))) {
+			since > 0 && e.At.Before(now.Add(-since)) ||
+			dates != nil && !dates.Contains(local) {
 			continue
 		}
-		local := e.At.Local()
 		it.BookmarkedAt = &local
 		items = append(items, it)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/listing"
+	"github.com/isdg/hr/internal/when"
 )
 
 // listFlags is the filter and output vocabulary shared by `hr list` and
@@ -41,9 +43,16 @@ var (
 )
 
 var listCmd = &cobra.Command{
-	Use:   "list [-- path...]",
+	Use:   "list [DD MM YY]... [-- path...]",
 	Short: "List articles, newest first",
 	Long: `List articles, newest first.
+
+A date, read as plc stat reads it, keeps the articles published then:
+DD [MM [YY]], today's for any field left off; - for a whole field, a
+month (- MM YY) or a year (- - YY); +N or -N, N days from today. FROM ..
+TO is a range, each end a date or an amount back from today (3m, 2w,
+30d), either left off: 3m.. is the last three months. Each article falls
+on the date its row shows.
 
 Given paths after --, as git log takes them, list only the articles there
 that the flags match, read straight from disk: the cheap way to ask for
@@ -128,10 +137,6 @@ func (lf *listFlags) filter(
 	if at := c.ArgsLenAtDash(); at >= 0 {
 		args, paths = args[:at], args[at:]
 	}
-	if len(args) > 0 {
-		return listing.Filter{}, fmt.Errorf(
-			"unexpected argument %q: article paths go after --", args[0])
-	}
 	kinds, byFeed, err := kindFilter(cfg, lf.kinds)
 	if err != nil {
 		return listing.Filter{}, err
@@ -147,6 +152,20 @@ func (lf *listFlags) filter(
 		Bookmarked: lf.marked,
 		Corrupted:  lf.corrupted,
 		Paths:      paths,
+	}
+	if len(args) > 0 {
+		for _, a := range args {
+			if strings.ContainsRune(a, filepath.Separator) ||
+				strings.HasSuffix(a, ".md") {
+				return f, fmt.Errorf(
+					"unexpected argument %q: article paths go after --", a)
+			}
+		}
+		dates, err := when.Parse(args, when.Today())
+		if err != nil {
+			return f, err
+		}
+		f.Dates = &dates
 	}
 	if lf.since != "" {
 		d, err := listing.ParseSince(lf.since)

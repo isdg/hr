@@ -22,12 +22,16 @@ COMMANDS
     hr feeds                  feeds in hr.toml + group, kind, counts
                               and description (--group, --kind,
                               --json)
-    hr list [-- path...]      list articles (pretty, --tsv, --json,
+    hr list [DD MM YY]... [-- path...]
+                              list articles (pretty, --tsv, --json,
                               --panel for hr.vim; --fav, --bookmarked
-                              and more filter); paths = just those,
-                              read without a walk
-    hr recent [-- path...]    articles you opened, latest first (takes
-                              hr list's flags; --since = opened within)
+                              and more filter), published on a date
+                              (see DATES); paths = just those, read
+                              without a walk
+    hr recent [DD MM YY]... [-- path...]
+                              articles you opened, latest first (takes
+                              hr list's date and flags; they bound when
+                              opened)
     hr opened <path>...       record an open (hr.vim runs it on load)
     hr read <path>...         mark as read (sidecar mutation)
     hr unread <path>...
@@ -38,9 +42,10 @@ COMMANDS
                               line, 0-based byte column; --clear drops it
     hr bookmark --last        newest bookmark as PATH<TAB>LINE:COL: where
                               to resume reading
-    hr bookmarks [-- path...] bookmarked articles, newest bookmark first
-                              (takes hr list's flags; --since = bookmarked
-                              within)
+    hr bookmarks [DD MM YY]... [-- path...]
+                              bookmarked articles, newest bookmark first
+                              (takes hr list's date and flags; they
+                              bound when bookmarked)
 
 Nvim panel: hr.vim (github.com/isdg/hr.vim), a sidebar with its own
 buffer keys (? lists them).
@@ -172,6 +177,32 @@ Once the directory exists, its location on disk wins over group.
 
 ~/.hr/<name>/raw/<feed>/ stays flat, keyed by feed name — it's a local
 cache, so moving a feed never has to touch it.
+
+-------------------------------------------------------------------------------
+DATES
+-------------------------------------------------------------------------------
+
+hr list, hr recent and hr bookmarks take a date as their arguments, read
+exactly as plc stat reads one:
+
+    > hr list 27                 # the 27th of this month
+    > hr list 27 09 25           # DD MM YY, any field left off is today's
+    > hr list -                  # this month; - for a whole field
+    > hr list - 09 / - - 25      # September; the year 2025
+    > hr list +1                 # tomorrow
+    > hr list - 09 .. - 11       # September 1 through November 30
+    > hr list 3m.. / 2w.. / 30d..   # the last 3 months / 2 weeks / 30 days
+    > hr list .. - 03            # January 1 through March 31
+    > hr recent 2w..             # what you opened in the last two weeks
+
+A range end is a date, its first day on the left and its last on the
+right, or an amount back from today; one left off is January 1 of the
+right end's year on the left, today on the right. An article falls on
+the date its row shows: published as stored for hr list, the local day
+it was opened or bookmarked for the others. With no date, every article
+is listed. --since stays the rolling window it was (24h, 7d).
+
+Article paths go after --, as git log takes them.
 
 -------------------------------------------------------------------------------
 DESCRIBING A FEED

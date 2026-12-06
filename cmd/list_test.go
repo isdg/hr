@@ -14,6 +14,7 @@ import (
 	"github.com/isdg/hr/internal/bookmark"
 	"github.com/isdg/hr/internal/config"
 	"github.com/isdg/hr/internal/listing"
+	"github.com/isdg/hr/internal/when"
 )
 
 // No articles print as an empty JSON list, never null, so a consumer
@@ -207,5 +208,25 @@ func TestFilterPathsAfterDash(t *testing.T) {
 		!strings.Contains(err.Error(), "after --") {
 		t.Errorf("a path before --: %v, want one saying it goes after --",
 			err)
+	}
+}
+
+// Arguments before -- are a date, read as plc reads it.
+func TestFilterDates(t *testing.T) {
+	f, err := filterOf(t, "-", "09", "25", "..", "-", "11", "25",
+		"--unread", "--", "a.md")
+	want := when.Range{First: when.Day{Year: 2025, Month: 9, Day: 1},
+		Last: when.Day{Year: 2025, Month: 11, Day: 30}}
+	if err != nil || f.Dates == nil || *f.Dates != want || !f.Unread ||
+		len(f.Paths) != 1 {
+		t.Errorf("filter = %+v, %v; want Sep-Nov 2025, unread, a.md", f,
+			err)
+	}
+	if f, err := filterOf(t, "--unread"); err != nil || f.Dates != nil {
+		t.Errorf("no date: %+v, %v; want every date", f, err)
+	}
+	if _, err := filterOf(t, "30", "02", "26"); err == nil ||
+		err.Error() != "no such day: 30 02 2026" {
+		t.Errorf("a bad date: %v, want plc's reason", err)
 	}
 }

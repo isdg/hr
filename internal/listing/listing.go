@@ -19,6 +19,7 @@ import (
 	"github.com/isdg/hr/internal/meta"
 	"github.com/isdg/hr/internal/textfmt"
 	"github.com/isdg/hr/internal/vault"
+	"github.com/isdg/hr/internal/when"
 )
 
 type Item struct {
@@ -83,6 +84,10 @@ type Filter struct {
 	Bookmarked bool
 	Corrupted  bool
 	Since      time.Duration
+
+	// Dates, when set, keeps the items published on its days, by the
+	// date each shows.
+	Dates *when.Range
 
 	// Paths, when set, scopes the listing to the articles there, read
 	// from disk rather than by walking the vault: a few files cost far
@@ -232,6 +237,9 @@ func (f Filter) match(it Item, now time.Time) bool {
 		return false
 	}
 	if f.Since > 0 && it.Published.Before(now.Add(-f.Since)) {
+		return false
+	}
+	if f.Dates != nil && !f.Dates.Contains(it.Published.Time) {
 		return false
 	}
 	return true
