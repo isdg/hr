@@ -28,6 +28,11 @@ func TestMatch(t *testing.T) {
 		{"SberID", "", "SberID как ни крути, а используется", -1},
 		{"Ads", "", "реклама в ChatGPT уже приносит 3 млрд", -1},
 		{"Яндекс", "", "Хоренян Сурен, Яндекс Реклама", -1},
+		{"Разговор", "", "Разговор Гордеевой и Альбац:\n\n" +
+			"> [YouTube: Альбац](https://youtu.be/x)\n>\n" +
+			"> Скидка 45% ERID: LjN8KSuPd Реклама.\n", -1},
+		{"Курс", "", "> [In reply to X](https://t.me/x/1)\n\n" +
+			"Курс. erid: 2W5zFHAvuSq", 0},
 		{"erid: 2W5zFHAvuSq", "", "", 0},
 	} {
 		got := r.Match(tc.title, tc.url, tc.body)

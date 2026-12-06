@@ -26,16 +26,22 @@ func Compile(patterns []string) (*Rules, error) {
 }
 
 // Match returns the first pattern found in the title, url or body, or
-// "" if none is. A nil *Rules matches nothing.
+// "" if none is. The body's quoted lines, such as a link preview or the
+// post replied to, are someone else's words and are not matched. A nil
+// *Rules matches nothing.
 func (r *Rules) Match(title, url, body string) string {
 	if r == nil {
 		return ""
 	}
+	own := quoted.ReplaceAllString(body, "")
 	for _, re := range r.res {
 		if re.MatchString(title) || re.MatchString(url) ||
-			re.MatchString(body) {
+			re.MatchString(own) {
 			return re.String()
 		}
 	}
 	return ""
 }
+
+// quoted matches a Markdown blockquote line.
+var quoted = regexp.MustCompile(`(?m)^ {0,3}>.*\n?`)
