@@ -16,7 +16,8 @@ var bookmarksCmd = &cobra.Command{
 recently bookmarked first, dated by when the bookmark was set. The date,
 filters and paths match ` + "`hr list`" + `, except that the date and --since
 bound that time, not publication.`,
-	Args: cobra.ArbitraryArgs,
+	Args:        cobra.ArbitraryArgs,
+	Annotations: map[string]string{takesDates: ""},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()
 		if err != nil {

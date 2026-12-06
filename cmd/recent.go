@@ -22,7 +22,8 @@ vault article is loaded into a buffer. The date, filters and paths match
 opened, not published.
 The log is ~/.hr/<vault>/history.jsonl, outside the vault: it belongs
 to this machine and cannot be regenerated.`,
-	Args: cobra.ArbitraryArgs,
+	Args:        cobra.ArbitraryArgs,
+	Annotations: map[string]string{takesDates: ""},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()
 		if err != nil {

@@ -21,6 +21,7 @@ Running 'hr' with no subcommand prints this help.`,
 }
 
 func Execute() {
+	rootCmd.SetArgs(markNegatives(rootCmd, os.Args[1:]))
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "hr:", err)
 		os.Exit(1)

@@ -57,7 +57,8 @@ on the date its row shows.
 Given paths after --, as git log takes them, list only the articles there
 that the flags match, read straight from disk: the cheap way to ask for
 one article's state.`,
-	Args: cobra.ArbitraryArgs,
+	Args:        cobra.ArbitraryArgs,
+	Annotations: map[string]string{takesDates: ""},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		v, cfg, err := openActiveVault()
 		if err != nil {
@@ -133,6 +134,7 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 func (lf *listFlags) filter(
 	c *cobra.Command, cfg *config.Config, args []string,
 ) (listing.Filter, error) {
+	args = unmarkNegatives(args)
 	var paths []string
 	if at := c.ArgsLenAtDash(); at >= 0 {
 		args, paths = args[:at], args[at:]

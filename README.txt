@@ -189,7 +189,7 @@ exactly as plc stat reads one:
     > hr list 27 09 25           # DD MM YY, any field left off is today's
     > hr list -                  # this month; - for a whole field
     > hr list - 09 / - - 25      # September; the year 2025
-    > hr list +1                 # tomorrow
+    > hr list -1 / +1            # yesterday; tomorrow
     > hr list - 09 .. - 11       # September 1 through November 30
     > hr list 3m.. / 2w.. / 30d..   # the last 3 months / 2 weeks / 30 days
     > hr list .. - 03            # January 1 through March 31
