@@ -11,7 +11,7 @@ func TestStrip(t *testing.T) {
 		{"word🔥word", "word word"},
 		{"(addressing 60 👍).", "(addressing 60)."},
 		{"Hi 🔥, there", "Hi, there"},
-		{"© 2024 Acme™ ↔ ❤ ✔", "© 2024 Acme™ ↔ ❤ ✔"},
+		{"© 2024 Acme™ ↔ ❤", "© 2024 Acme™ ↔ ❤"},
 		{"↔\uFE0F arrows ❤\uFE0F", "arrows"},
 		{"1\uFE0F\u20E3 Первое #\uFE0F\u20E3 2", "1 Первое # 2"},
 		{"🇷🇺 Россия", "Россия"},
@@ -20,7 +20,10 @@ func TestStrip(t *testing.T) {
 		{"🏴\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F x",
 			"x"},
 		{"a\uFE0Fb", "ab"},
-		{"✅ да ✔\uFE0F ok ✔ ❌ нет ✖\uFE0F", "✓ да ✓ ok ✔ ✗ нет ✗"},
+		{"✅ да ✔\uFE0F ok ✔ ❌ нет ✖\uFE0F", "да ok нет"},
+		{"✓ OpenAI купила Astral.", "OpenAI купила Astral."},
+		{"Шпаргалка ✓", "Шпаргалка"},
+		{"a ✗ b ✘ c", "a b c"},
 		{"🎃\uFE0F\uFE0F\uFE0F\uFE0F **Розыгрыш**", "**Розыгрыш**"},
 		{"क्\u200Dष", "क्\u200Dष"},
 		{"no emoji at all", "no emoji at all"},
@@ -59,6 +62,9 @@ func TestStripMarkdown(t *testing.T) {
 		{"plain", "*just* [text](u) `code`", "*just* [text](u) `code`"},
 		{"table", "| a | ✅ | ❌ |\n", "| a | ✓ | ✗ |\n"},
 		{"mark link", "[✅](https://x.y)", "[✓](https://x.y)"},
+		{"text marks", "done ✓ or ✗\n", "done ✓ or ✗\n"},
+		{"heading marks", "# ✓ Итог ✅\n\n✅ да\n", "# Итог\n\n✓ да\n"},
+		{"setext marks", "Итог ✓\n===\n", "Итог\n===\n"},
 	} {
 		got := string(StripMarkdown([]byte(tt.in)))
 		if got != tt.want {

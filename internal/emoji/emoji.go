@@ -1,7 +1,8 @@
 // Package emoji removes emoji as UTS #51 defines them: characters shown
 // as emoji by default, characters asked to be (U+FE0F), and the
 // sequences built from them. Text-style symbols such as © and ↔ stay,
-// and a keycap keeps its digit.
+// and a keycap keeps its digit. Titles and headings also drop check
+// marks and crosses, which elsewhere keep a text form.
 package emoji
 
 //go:generate go run gen.go
@@ -25,12 +26,12 @@ const (
 	keycap = '\u20E3'
 )
 
-// Strip removes the emoji from plain text, such as a title.
+// Strip removes the emoji and marks from a title.
 func Strip(s string) string {
 	if !candidate([]byte(s)) {
 		return s
 	}
-	return string(strip([]byte(s), nil, false))
+	return string(strip([]byte(s), nil, nil, false))
 }
 
 // StripMarkdown removes the emoji from Markdown src outside code and raw
@@ -40,7 +41,8 @@ func StripMarkdown(src []byte) []byte {
 	if !candidate(src) {
 		return src
 	}
-	return strip(src, protected(src), true)
+	keep, heads := scope(src)
+	return strip(src, keep, heads, true)
 }
 
 // candidate reports whether s holds a rune Strip might remove, so text
@@ -52,7 +54,8 @@ func candidate(s []byte) bool {
 			continue
 		}
 		r, n := utf8.DecodeRune(s[i:])
-		if r == vs16 || r == keycap || unicode.Is(emojiTable, r) {
+		if r == vs16 || r == keycap || isMark(r) ||
+			unicode.Is(emojiTable, r) {
 			return true
 		}
 		i += n
@@ -64,10 +67,9 @@ type span struct{ start, end int }
 
 var md = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
-// protected returns the sorted byte ranges of src that hold code or raw
-// HTML, which keep their emoji.
-func protected(src []byte) []span {
-	var keep []span
+// scope returns the sorted byte ranges of src that hold code or raw
+// HTML, which keep their emoji, and those that hold heading text.
+func scope(src []byte) (keep, heads []span) {
 	add := func(segs *text.Segments) {
 		for i := 0; i < segs.Len(); i++ {
 			s := segs.At(i)
@@ -80,6 +82,11 @@ func protected(src []byte) []span {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
+		case *ast.Heading:
+			for i := 0; i < n.Lines().Len(); i++ {
+				s := n.Lines().At(i)
+				heads = append(heads, span{s.Start, s.Stop})
+			}
 		case *ast.FencedCodeBlock, *ast.CodeBlock:
 			add(n.Lines())
 			return ast.WalkSkipChildren, nil
@@ -114,17 +121,20 @@ func protected(src []byte) []span {
 		}
 		merged = append(merged, k)
 	}
-	return merged
+	return merged, heads
 }
 
 type stripper struct {
-	src []byte
-	out []byte
-	md  bool
+	src   []byte
+	out   []byte
+	heads []span
+	md    bool
 }
 
-func strip(src []byte, keep []span, md bool) []byte {
-	s := &stripper{src: src, out: make([]byte, 0, len(src)), md: md}
+func strip(src []byte, keep, heads []span, md bool) []byte {
+	s := &stripper{
+		src: src, out: make([]byte, 0, len(src)), heads: heads, md: md,
+	}
 	i := 0
 	for _, k := range append(keep, span{len(src), len(src)}) {
 		if k.start < i {
@@ -176,6 +186,25 @@ func isKeycapBase(r rune) bool {
 	return r == '#' || r == '*' || ('0' <= r && r <= '9')
 }
 
+func isMark(r rune) bool {
+	switch r {
+	case '✓', '✔', '✖', '✗', '✘':
+		return true
+	}
+	return false
+}
+
+// titled reports whether i lies in a title or a heading.
+func (s *stripper) titled(i int) bool {
+	if !s.md {
+		return true
+	}
+	k := sort.Search(len(s.heads), func(k int) bool {
+		return s.heads[k].end > i
+	})
+	return k < len(s.heads) && s.heads[k].start <= i
+}
+
 // textForm maps check marks and crosses, which often carry data in
 // tables and lists, to their text forms rather than dropping them.
 var textForm = map[rune]rune{
@@ -190,6 +219,8 @@ func (s *stripper) seq(i, limit int) (end int, repl rune, invisible bool) {
 	r, n := s.peek(i, limit)
 	next, _ := s.peek(i+n, limit)
 	switch {
+	case (isMark(r) || textForm[r] != 0) && s.titled(i):
+		return s.element(i, limit), 0, false
 	case isKeycapBase(r):
 		j := i + n
 		if next == vs16 {
