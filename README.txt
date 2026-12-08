@@ -46,6 +46,11 @@ COMMANDS
                               bookmarked articles, newest bookmark first
                               (takes hr list's date and flags; they
                               bound when bookmarked)
+    hr stat [DD MM YY]... [-- path...]
+                              plot articles published per day, week,
+                              month or years, then sum them up (takes
+                              hr list's date and filters; no date =
+                              every dated article through today)
 
 Nvim panel: hr.vim (github.com/isdg/hr.vim), a sidebar with its own
 buffer keys (? lists them).
@@ -182,8 +187,8 @@ cache, so moving a feed never has to touch it.
 DATES
 -------------------------------------------------------------------------------
 
-hr list, hr recent and hr bookmarks take a date as their arguments, read
-exactly as plc stat reads one:
+hr list, hr recent, hr bookmarks and hr stat take a date as their
+arguments, read exactly as plc stat reads one:
 
     > hr list 27                 # the 27th of this month
     > hr list 27 09 25           # DD MM YY, any field left off is today's
@@ -195,13 +200,15 @@ exactly as plc stat reads one:
     > hr list .. - 03            # January 1 through March 31
     > hr recent 2w..             # what you opened in the last two weeks
     > hr list - - 25 -n 20       # the 20 newest of 2025
+    > hr stat - - 25 --kind blog # blog posts of 2025, a week a column
 
 A range end is a date, its first day on the left and its last on the
 right, or an amount back from today; one left off is January 1 of the
 right end's year on the left, today on the right. An article falls on
 the date its row shows: published as stored for hr list, the local day
 it was opened or bookmarked for the others. With no date, every article
-is listed. --since stays the rolling window it was (24h, 7d).
+is listed, and hr stat plots from the oldest dated one to today. --since
+stays the rolling window it was (24h, 7d).
 
 Article paths go after --, as git log takes them.
 
