@@ -104,6 +104,24 @@ var feedCmd = &cobra.Command{
 }
 
 func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
+	lf.registerFilters(c, sinceHelp)
+	fl := c.Flags()
+	fl.BoolVar(&lf.tsv, "tsv", false,
+		"tab-separated output (machine-friendly)")
+	fl.BoolVar(&lf.json, "json", false, "JSON output")
+	fl.BoolVar(&lf.panel, "panel", false,
+		"JSON of the rows and each one's path, feed, sort time and read "+
+			"state, for a display client such as hr.vim")
+	fl.IntVar(&lf.feedWidth, "feed-width", 0,
+		"feed column width of the rows (default: the longest feed, 4-20)")
+	fl.IntVarP(&lf.limit, "limit", "n", 0,
+		"only the first N items, in the listing's order (0 = all)")
+	c.MarkFlagsMutuallyExclusive("json", "tsv", "panel")
+}
+
+// registerFilters adds the flags that choose which articles, without
+// those that choose how a listing prints them.
+func (lf *listFlags) registerFilters(c *cobra.Command, sinceHelp string) {
 	fl := c.Flags()
 	fl.BoolVar(&lf.unread, "unread", false, "only unread items")
 	fl.BoolVar(&lf.favorite, "fav", false, "only favorite items")
@@ -119,17 +137,6 @@ func (lf *listFlags) register(c *cobra.Command, sinceHelp string) {
 	fl.StringVar(&lf.since, "since", "", sinceHelp)
 	fl.BoolVar(&lf.corrupted, "corrupted", false,
 		"only items with corruption marks")
-	fl.BoolVar(&lf.tsv, "tsv", false,
-		"tab-separated output (machine-friendly)")
-	fl.BoolVar(&lf.json, "json", false, "JSON output")
-	fl.BoolVar(&lf.panel, "panel", false,
-		"JSON of the rows and each one's path, feed, sort time and read "+
-			"state, for a display client such as hr.vim")
-	fl.IntVar(&lf.feedWidth, "feed-width", 0,
-		"feed column width of the rows (default: the longest feed, 4-20)")
-	fl.IntVarP(&lf.limit, "limit", "n", 0,
-		"only the first N items, in the listing's order (0 = all)")
-	c.MarkFlagsMutuallyExclusive("json", "tsv", "panel")
 }
 
 // filter builds the listing filter from the flags and c's arguments,
